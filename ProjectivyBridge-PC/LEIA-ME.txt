@@ -1,0 +1,70 @@
+PROJECTIVY BRIDGE — GERADOR DE APK 2.4.1
+========================================
+
+Correção do gerador: downloads automáticos restaurados e validação do JDK 17 corrigida. O comando java -version escreve no STDERR; agora esse canal é capturado separadamente e não é tratado como falha pelo PowerShell.
+
+ESTE ZIP SERVE APENAS PARA GERAR O APK.
+
+O diagnóstico, a medição de desempenho, a leitura de processos, a limpeza seletiva, as atualizações do Projectivy e os registros são funções do aplicativo instalado na Fire TV. Não existe analisador de desempenho separado para o PC e o gerador não se conecta à televisão.
+
+1. GERAR O APK
+--------------
+Requisitos:
+- Windows 10/11 com internet direta;
+- espaço livre para baixar JDK 17, ferramentas Android, API 25, Build Tools 34.0.0 e fonte DumbTV v1.13 (aproximadamente 500 MB ou mais, dependendo do cache);
+- chave original projectivy-bridge.keystore, alias projectivybridge, senha ProjectivyBridgeLocal2026.
+
+Execute GERAR-APK.bat. O gerador reutiliza os arquivos válidos e baixa automaticamente apenas o que estiver ausente ou inválido para C:\ProjectivyBridge-Dependencias. Os downloads usam HTTPS e o pacote de ferramentas Android é conferido por SHA-256. Não é necessário configurar proxy. O arquivo será criado em:
+SAIDA\ProjectivyBridge.apk
+
+A geração requer internet para dependências que ainda não estejam disponíveis. Depois do primeiro download, os arquivos ficam em C:\ProjectivyBridge-Dependencias e são reutilizados. O script não procura, conecta ou modifica Fire TV.
+
+IMPORTANTE SOBRE A ASSINATURA
+-----------------------------
+O pacote mantém o identificador tv.dumbtv.home e incrementa o versionCode para 20. A chave original do Bridge v6 é obrigatória. Se ela não for encontrada ou não abrir com o alias esperado, a geração será interrompida. Não desinstale a Bridge antiga para contornar erro de assinatura.
+
+2. FUNÇÕES QUE FICAM DENTRO DO APK
+----------------------------------
+- interface para TV com foco por controle remoto, ícones nos menus e ações, ícone de aplicativo e banner próprios;
+- abertura direta do Projectivy;
+- diagnóstico do modelo, Fire OS/API, estado do Guard/Keeper e estado da aceleração HOME;
+- RAM global disponível/total, pressão de memória e histórico gráfico local;
+- PSS, heap e CPU do próprio Bridge;
+- estado térmico, quando o firmware fornece a informação;
+- quadros lentos da tela do gerenciador;
+- tempo entre o início do redirecionamento pelo Guard e o evento de janela do Projectivy;
+- teste prático de 20 segundos;
+- leitura de PSS de processos opcionais da Amazon no Fire OS 6/7, somente quando o próprio sistema expõe PID e memória reais;
+- encerramento manual, individual e confirmado, somente de alguns apps Amazon opcionais permitidos, com revalidação do processo e do PSS imediatamente antes da ação;
+- medição da RAM disponível antes/depois de cada encerramento solicitado;
+- atualização do Projectivy a partir das releases oficiais e histórico local.
+
+3. LIMITES DE SEGURANÇA E DO ANDROID
+------------------------------------
+A tela de processos não faz estimativas. No Android 10/API 29 ou superior, o sistema devolve zero para a memória de processos de outros UIDs a aplicativos comuns. Por isso, no Fire OS 8/API 30 a lista e a limpeza por processo ficam desativadas. A RAM global e as medições do próprio Bridge continuam disponíveis.
+
+No Fire OS 6/7, a leitura só oferece alguns apps Amazon opcionais conhecidos, instalados como aplicativos de sistema, sem UID compartilhado, observados em segundo plano e com PSS real maior que zero. O Bridge confirma novamente esse estado antes da ação. O usuário confirma cada encerramento. O Bridge nunca encerra o launcher Amazon, System UI, serviços de controle remoto, Bluetooth, configurações, atualizações do Fire OS, Projectivy ou processos desconhecidos. Encerrar um processo não apaga dados e o Fire OS pode iniciá-lo novamente. A variação de RAM é uma medição posterior, não uma promessa de memória liberada.
+
+Não há limpador automático no botão HOME, encerramento em lote, parada forçada, limpeza de cache global, root ou gravação em /system. O Guard continua dedicado ao redirecionamento HOME; o monitoramento só funciona enquanto a tela Desempenho está aberta.
+
+4. ATIVAÇÃO DO HOME E PERMISSÕES
+--------------------------------
+O aplicativo abre as páginas de Acessibilidade e Uso de Apps do Fire OS para que o usuário habilite o serviço adequado à versão. O sistema exige confirmação manual; um APK comum não pode conceder a própria permissão de Acessibilidade.
+
+Há uma segunda limitação do Android: o parâmetro global alarm_manager_constants/min_futurity é protegido e não pode ser alterado por um aplicativo comum. No Fire TV Stick 3 que já recebeu a configuração do Bridge v6, o valor existente permanece após a atualização do APK. Em um aparelho novo ou sem esse ajuste, o APK sozinho não consegue garantir a mesma latência imediata do HOME. O próprio aplicativo mostra o valor que o Fire OS permite consultar.
+
+5. MATRIZ E VALIDAÇÃO
+---------------------
+- API 25 / Fire OS 6: Keeper; funções de processo dependem da exposição do firmware.
+- API 28 / Fire OS 7: Guard; é a referência principal desta adaptação e o perfil usado no Fire TV Stick 3 AFTSSS / Fire OS 7.7.1.8.
+- API 30 / Fire OS 8: Guard; diagnóstico global disponível, PSS individual e limpeza seletiva desativados por restrição do Android.
+
+O código, os recursos visuais, a compatibilidade da medição de quadros com API 25 e os limites de segurança da ação seletiva foram verificados estaticamente neste ambiente. A compilação real do APK deve ser confirmada no Windows com a pasta de dependências local; ainda não houve teste físico da interface e da limpeza na Fire TV. Não interprete os indicadores de demonstração como um ganho de desempenho já medido.
+
+CRÉDITOS
+--------
+O Guard e partes da estrutura Android são adaptados do projeto DumbTV, de humblemuzzu, licença MIT:
+https://github.com/humblemuzzu/dumbtv
+
+O aplicativo Projectivy Launcher não é redistribuído neste pacote. A atualização é obtida diretamente das releases oficiais:
+https://github.com/spocky/miproja1/releases

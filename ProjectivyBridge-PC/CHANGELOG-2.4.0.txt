@@ -1,0 +1,13 @@
+PROJECTIVY BRIDGE 2.4.0 — 7 de dezembro de 2026
+
+- Toda a medição, diagnóstico, atualização e limpeza seletiva permanece dentro do APK; removidos os scripts de análise/configuração ADB do ZIP.
+- Incluídos ícones próprios de aplicativo e banner, ícones de navegação e ações, e ícones reais dos aplicativos detectados.
+- Incluída leitura de PSS dos processos opcionais Amazon em API 25/28, somente quando o Fire OS fornece PID e PSS reais.
+- Antes de solicitar encerramento, o app revalida o pacote, o UID, o estado em segundo plano e o PSS; pacotes com UID compartilhado são excluídos.
+- A ação manual usa somente uma allowlist pequena de apps opcionais e nunca é automática ou em lote.
+- A RAM disponível é medida antes e 2,5 s depois; a variação observada não é apresentada como memória garantidamente liberada.
+- Em API 29+, PSS de outros UIDs e limpeza por processo ficam desativados por restrição do Android.
+- O indicador de fluidez usa FrameMetrics; em API 25/28/30 o prazo do quadro é calculado pela taxa de atualização do display, sem depender de constante API 31.
+- A interface informa o estado de alarm_manager_constants/min_futurity sem tentar alterar um parâmetro global protegido.
+- Mantido o monitoramento sob demanda; nenhuma tarefa adicional é adicionada ao redirecionamento HOME.
+- versionCode 19; assinatura original Bridge v6 obrigatória.

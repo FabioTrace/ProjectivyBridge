@@ -1,0 +1,14 @@
+PROJECTIVY BRIDGE — GERADOR 2.4.1 — 7 de dezembro de 2026
+
+- Restaurado o download automático de dependências ausentes ou inválidas: Temurin JDK 17, Android Command-line Tools, Android API 25, Build Tools 34.0.0 e fonte DumbTV v1.13.
+- Os arquivos são armazenados em C:\ProjectivyBridge-Dependencias e reutilizados nas gerações seguintes.
+- Download direto por HTTPS; o script não configura proxy. O pacote Android Command-line Tools é validado pelo SHA-256 publicado pelo Google.
+- Corrigido o falso erro na validação do Java: java -version escreve no STDERR; o gerador agora captura stdout/stderr separadamente e verifica o código de saída e a versão Java 17.
+- Se uma dependência não puder ser baixada/validada, o gerador informa qual etapa falhou e não prossegue com SDK incompleto.
+- Não conecta à Fire TV durante a compilação.
+- APK gerado: versionCode 20 / versionName 1.17-ProjectivyBridge-2.4.1. A chave original do Bridge v6 continua obrigatória.
+
+Fontes oficiais consultadas:
+- Temurin JDK 17: https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse
+- Android SDK Command-line Tools e SHA-256: https://developer.android.com/studio
+- DumbTV launcher-v1.13: https://github.com/humblemuzzu/dumbtv/archive/refs/tags/launcher-v1.13.zip
