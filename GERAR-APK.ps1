@@ -486,6 +486,7 @@ public final class Keeper extends Service {
     private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
     private static final String PROJECTIVY = "com.spocky.projengmenu";
     private static final String PROJECTIVY_ACTIVITY = "com.spocky.projengmenu.ui.home.MainActivity";
+    private static final String NOTIFICATION_CHANNEL_ID = "projectivy_bridge_keeper";
     private static final long POLL_MS = 250L;
     private static final long DEBOUNCE_MS = 1600L;
     private HandlerThread thread;
@@ -499,19 +500,72 @@ public final class Keeper extends Service {
     static void note(String message) { Log.i("ProjectivyBridge", message); }
 
     static void start(Context context) {
-        if (Build.VERSION.SDK_INT >= 28) return;
-        try { context.startService(new Intent(context, Keeper.class)); }
-        catch (Throwable t) { Log.e("ProjectivyBridge", "Keeper start failed", t); }
+        if (context == null || Build.VERSION.SDK_INT >= 28) return;
+        final Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        if (!RamGuardian.hasUsageAccess(app)) {
+            Log.w("ProjectivyBridge", "Keeper aguardando a permissão Uso de Apps.");
+            return;
+        }
+        Intent serviceIntent = new Intent(app, Keeper.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                // Compilamos contra android.jar API 25; a chamada nova é refletida para
+                // manter o mesmo APK compatível com API 25 e iniciar como FGS em API 26/27.
+                java.lang.reflect.Method startForegroundService =
+                        Context.class.getMethod("startForegroundService", Intent.class);
+                startForegroundService.invoke(app, serviceIntent);
+            } else {
+                app.startService(serviceIntent);
+            }
+        } catch (Throwable t) {
+            Log.e("ProjectivyBridge", "Keeper start failed", t);
+        }
+    }
+
+    private Notification buildForegroundNotification() {
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                // NotificationChannel e Notification.Builder(Context, channelId) só existem
+                // em API 26+. Reflection mantém a compilação usando android.jar API 25.
+                Class<?> channelType = Class.forName("android.app.NotificationChannel");
+                Object channel = channelType.getConstructor(String.class, CharSequence.class, int.class)
+                        .newInstance(NOTIFICATION_CHANNEL_ID, "Proteção do botão HOME", 2 /* IMPORTANCE_LOW */);
+                channelType.getMethod("setDescription", String.class)
+                        .invoke(channel, "Serviço necessário para detectar o HOME e abrir o Projectivy.");
+                channelType.getMethod("setShowBadge", boolean.class).invoke(channel, false);
+                Object notificationManager = getSystemService(Context.NOTIFICATION_SERVICE);
+                if (notificationManager == null) throw new IllegalStateException("NotificationManager indisponível.");
+                Class<?> managerType = Class.forName("android.app.NotificationManager");
+                managerType.getMethod("createNotificationChannel", channelType)
+                        .invoke(notificationManager, channel);
+                java.lang.reflect.Constructor<?> builderConstructor =
+                        Notification.Builder.class.getConstructor(Context.class, String.class);
+                builder = (Notification.Builder) builderConstructor.newInstance(this, NOTIFICATION_CHANNEL_ID);
+            } catch (Throwable t) {
+                Log.e("ProjectivyBridge", "Não foi possível criar o canal de notificação do Keeper.", t);
+                throw new IllegalStateException("Canal de notificação do Keeper indisponível em API 26+.", t);
+            }
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        return builder
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setContentTitle("Projectivy Bridge")
+                .setContentText("Proteção do botão HOME")
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setPriority(Notification.PRIORITY_LOW)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .build();
     }
 
     @Override public void onCreate() {
         super.onCreate();
         usage = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-        startForeground(1, new Notification.Builder(this)
-                .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("Projectivy Bridge")
-                .setContentText("Proteção do botão HOME")
-                .build());
+        // startForeground é chamado imediatamente; em API 26+ o canal já existe.
+        startForeground(1, buildForegroundNotification());
         thread = new HandlerThread("projectivy-home-keeper");
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -603,9 +657,13 @@ import android.os.Build;
 import android.os.UserManager;
 public final class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        if (context == null || intent == null || Build.VERSION.SDK_INT >= 28) return;
+        String action = intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
+                && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) return;
         UserManager users = (UserManager) context.getSystemService(Context.USER_SERVICE);
         if (users != null && !users.isUserUnlocked()) return;
-        if (Build.VERSION.SDK_INT < 28) Keeper.start(context);
+        Keeper.start(context);
     }
 }
 '@
@@ -630,7 +688,7 @@ public final class BootReceiver extends BroadcastReceiver {
     New-Item -ItemType Directory -Force -Path (Split-Path $managerFile -Parent) | Out-Null
     Copy-Item -LiteralPath $managerTemplate -Destination $managerFile -Force
     $managerCheck = Get-Content -LiteralPath $managerFile -Raw
-    foreach ($requiredManagerToken in @('performanceTicker','FrameMetrics','frameDeadlineNs','samplePerformance','startBenchmark','homeLatencySummary','thermalSummary','scanBackgroundProcesses','measureCurrentBackgroundPss','isSafeOptionalAmazonPackage','isProtectedCriticalPackage','executeSafeCleanup','workerExecutor','RamBarView','processCleanupResult')) {
+    foreach ($requiredManagerToken in @('performanceTicker','FrameMetrics','frameDeadlineNs','samplePerformance','startBenchmark','homeLatencySummary','thermalSummary','scanBackgroundProcesses','measureCurrentBackgroundPss','isSafeOptionalAmazonPackage','isProtectedCriticalPackage','executeSafeCleanup','workerExecutor','RamBarView','processCleanupResult','Keeper.start(this)','Settings.ACTION_USAGE_ACCESS_SETTINGS','protectedRecent')) {
         if (-not $managerCheck.Contains($requiredManagerToken)) { Fail "Gerenciador incompleto; token ausente: $requiredManagerToken" }
     }
     if ($managerCheck.Contains('System.gc()') -or $managerCheck.Contains('force-stop') -or $managerCheck.Contains('CLEANUP_ALLOWLIST')) { Fail 'Foi encontrada limpeza genérica não permitida no gerenciador.' }
@@ -749,13 +807,25 @@ public final class ApkProvider extends ContentProvider {
         $bootNode = $manifestXml.CreateElement('receiver')
         $bootNode.SetAttribute('name',$androidNs,'.BootReceiver')
         $bootNode.SetAttribute('exported',$androidNs,'true')
-        $filterNode = $manifestXml.CreateElement('intent-filter')
-        $actionNode = $manifestXml.CreateElement('action')
-        $actionNode.SetAttribute('name',$androidNs,'android.intent.action.BOOT_COMPLETED')
-        [void]$filterNode.AppendChild($actionNode)
-        [void]$bootNode.AppendChild($filterNode)
         [void]$applicationNode.AppendChild($bootNode)
-    } else { $bootNode.SetAttribute('exported',$androidNs,'true') }
+    }
+    $bootNode.SetAttribute('exported',$androidNs,'true')
+    $bootFilter = $bootNode.SelectSingleNode('intent-filter')
+    if (-not $bootFilter) {
+        $bootFilter = $manifestXml.CreateElement('intent-filter')
+        [void]$bootNode.AppendChild($bootFilter)
+    }
+    foreach ($bootActionName in @('android.intent.action.BOOT_COMPLETED','android.intent.action.MY_PACKAGE_REPLACED')) {
+        $hasBootAction = $false
+        foreach ($existingAction in $bootFilter.SelectNodes('action')) {
+            if ($existingAction.GetAttribute('name',$androidNs) -eq $bootActionName) { $hasBootAction = $true; break }
+        }
+        if (-not $hasBootAction) {
+            $actionNode = $manifestXml.CreateElement('action')
+            $actionNode.SetAttribute('name',$androidNs,$bootActionName)
+            [void]$bootFilter.AppendChild($actionNode)
+        }
+    }
     $bootPermission = $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.RECEIVE_BOOT_COMPLETED"]',$nsMgr)
     if (-not $bootPermission) {
         $bootPermission = $manifestXml.CreateElement('uses-permission')
@@ -763,7 +833,12 @@ public final class ApkProvider extends ContentProvider {
         [void]$manifestXml.DocumentElement.InsertBefore($bootPermission,$manifestXml.DocumentElement.FirstChild)
     }
     $usagePermission = $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.PACKAGE_USAGE_STATS"]',$nsMgr)
-    if (-not $usagePermission) { Fail 'Permissão PACKAGE_USAGE_STATS ausente; fallback Fire OS 6 não funcionaria.' }
+    if (-not $usagePermission) { Fail 'Permissão PACKAGE_USAGE_STATS ausente; Keeper e proteção de apps recentes não funcionarão.' }
+    # A permissão também é usada para preservar apps recentes e analisar processos no API 28/30.
+    # O manifesto upstream limita a API 27; removemos esse teto para que o usuário possa concedê-la.
+    if ($usagePermission.HasAttribute('maxSdkVersion',$androidNs)) {
+        [void]$usagePermission.RemoveAttribute('maxSdkVersion',$androidNs)
+    }
     $fgPermission = $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.FOREGROUND_SERVICE"]',$nsMgr)
     if (-not $fgPermission) {
         $fgPermission = $manifestXml.CreateElement('uses-permission')
@@ -785,6 +860,10 @@ public final class ApkProvider extends ContentProvider {
     if (-not $manifestXml.SelectSingleNode('/manifest/application/provider[@android:name=".ApkProvider"]',$nsMgr)) { Fail 'ApkProvider não foi registrado; o instalador do Projectivy não funcionaria.' }
     if ($applicationNode.GetAttribute('icon','http://schemas.android.com/apk/res/android') -ne '@drawable/projectivy_bridge_icon' -or $applicationNode.GetAttribute('banner','http://schemas.android.com/apk/res/android') -ne '@drawable/projectivy_bridge_banner') { Fail 'Ícone ou banner do gerenciador não foi configurado.' }
     if (-not $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.KILL_BACKGROUND_PROCESSES"]',$nsMgr)) { Fail 'Permissão necessária à limpeza seletiva ausente.' }
+    $usagePermissionFinal = $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.PACKAGE_USAGE_STATS"]',$nsMgr)
+    if (-not $usagePermissionFinal -or $usagePermissionFinal.HasAttribute('maxSdkVersion',$androidNs)) { Fail 'PACKAGE_USAGE_STATS precisa permanecer disponível em API 25, 28 e 30.' }
+    if ($keeperSource -notmatch 'NotificationChannel' -or $keeperSource -notmatch 'startForegroundService' -or $keeperSource -notmatch 'NOTIFICATION_CHANNEL_ID') { Fail 'Keeper não contém o canal/arranque foreground necessário para API 26/27.' }
+    if ($bootSource -notmatch 'ACTION_MY_PACKAGE_REPLACED' -or $bootNode.SelectSingleNode('intent-filter/action[@android:name="android.intent.action.MY_PACKAGE_REPLACED"]',$nsMgr) -eq $null) { Fail 'BootReceiver precisa reiniciar o Keeper após boot e atualização do aplicativo.' }
 
     Say 'Compilando o APK auxiliar'
     $buildDir = Join-Path $Work 'build'
@@ -796,8 +875,8 @@ public final class ApkProvider extends ContentProvider {
     $unsignedApk = Join-Path $Work 'unsigned.apk'
     $alignedApk = Join-Path $Work 'aligned.apk'
     $finalApk = Join-Path $buildDir 'ProjectivyBridge.apk'
-    $versionCode = 22
-    $versionName = '1.18-ProjectivyBridge-2.6.0'
+    $versionCode = 24
+    $versionName = '1.20-ProjectivyBridge-2.7.1'
     Run-Exe $aapt2 @('compile','--dir',(Join-Path $launcher 'res'),'-o',$resZip)
     Run-Exe $aapt2 @('link','-I',$androidJar,'--manifest',(Join-Path $launcher 'AndroidManifest.xml'),$resZip,'--min-sdk-version','25','--target-sdk-version','28','--version-code',[string]$versionCode,'--version-name',$versionName,'--java',$genDir,'-o',$unsignedApk)
 
@@ -835,7 +914,19 @@ public final class ApkProvider extends ContentProvider {
     Run-Exe $zipalign @('-f','-p','4',$unsignedApk,$alignedApk)
 
     $keystore = Join-Path $Tools 'projectivy-bridge.keystore'
-    $keyPassword = if ($env:PB_KEYSTORE_PASS) { $env:PB_KEYSTORE_PASS } else { 'ProjectivyBridgeLocal2026' }
+    $previousKeyPassword = [Environment]::GetEnvironmentVariable('PB_KEYSTORE_PASS','Process')
+    $secureKeyPassword = $null
+    $keyPassword = $env:PB_KEYSTORE_PASS
+    if ([string]::IsNullOrWhiteSpace($keyPassword)) {
+        $secureKeyPassword = Read-Host 'Digite a senha da chave projectivybridge' -AsSecureString
+        if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
+            Fail 'A senha da keystore não foi informada.'
+        }
+        $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKeyPassword)
+        try { $keyPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
+        finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
+        $env:PB_KEYSTORE_PASS = $keyPassword
+    }
     $legacyCandidates = @(
         (Join-Path $Work 'projectivy-bridge.keystore'),
         (Join-Path $depRoot 'projectivy-bridge.keystore'),
@@ -854,9 +945,40 @@ public final class ApkProvider extends ContentProvider {
         Fail 'A chave de assinatura do Bridge v6 não foi encontrada. Geração cancelada para evitar criar uma assinatura incompatível. Copie projectivy-bridge.keystore para ProjectivyBridge-work\tools ou para a pasta de dependências. NÃO desinstale o Bridge existente.'
     }
     # Confirma que a keystore abre e contém o alias esperado antes de assinar.
-    Run-Exe $keytool @('-list','-keystore',$keystore,'-alias','projectivybridge','-storepass',$keyPassword)
-    Run-Exe $java @('-cp',$apksignerJar,'com.android.apksigner.ApkSignerTool','sign','--ks',$keystore,'--ks-key-alias','projectivybridge','--ks-pass',('pass:' + $keyPassword),'--key-pass',('pass:' + $keyPassword),'--out',$finalApk,$alignedApk)
-    Run-Exe $java @('-cp',$apksignerJar,'com.android.apksigner.ApkSignerTool','verify','--verbose',$finalApk)
+    # Usa variáveis de ambiente suportadas pelo keytool/apksigner para não gravar a senha
+    # em argumentos de linha de comando nem mantê-la hardcoded no repositório.
+    try {
+        Run-Exe $keytool @('-list','-keystore',$keystore,'-alias','projectivybridge','-storepass:env','PB_KEYSTORE_PASS')
+        Run-Exe $java @('-cp',$apksignerJar,'com.android.apksigner.ApkSignerTool','sign','--ks',$keystore,'--ks-key-alias','projectivybridge','--ks-pass','env:PB_KEYSTORE_PASS','--key-pass','env:PB_KEYSTORE_PASS','--out',$finalApk,$alignedApk)
+        $oldVerifyPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $verifyOutput = & $java '-cp' $apksignerJar 'com.android.apksigner.ApkSignerTool' 'verify' '--verbose' '--print-certs' $finalApk 2>&1
+            $verifyExitCode = $LASTEXITCODE
+        } finally { $ErrorActionPreference = $oldVerifyPreference }
+        $verifyText = ($verifyOutput | Out-String)
+        if ($verifyExitCode -ne 0) { Fail 'O apksigner não conseguiu verificar a assinatura do APK.' }
+        $signerMatch = [regex]::Match($verifyText,'(?im)Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})')
+        if (-not $signerMatch.Success) { Fail 'Não foi possível obter a impressão digital SHA-256 do certificado do APK.' }
+        $actualSigner = $signerMatch.Groups[1].Value.ToLowerInvariant()
+        $expectedSignerFile = Join-Path $Base 'CERTIFICADO-REFERENCIA-SHA256.txt'
+        if (-not (Test-Path $expectedSignerFile)) { Fail 'Arquivo de certificado de referência ausente; não é seguro publicar o APK.' }
+        $expectedSignerMatch = [regex]::Match((Get-Content -LiteralPath $expectedSignerFile -Raw),'(?im)SHA-256 do certificado:\s*([0-9a-f]{64})')
+        if (-not $expectedSignerMatch.Success) { Fail 'Certificado de referência inválido.' }
+        $expectedSigner = $expectedSignerMatch.Groups[1].Value.ToLowerInvariant()
+        if ($actualSigner -ne $expectedSigner) {
+            Fail "O certificado do APK não corresponde ao Projectivy Bridge 2.7.0. Esperado: $expectedSigner; encontrado: $actualSigner. Não instale esta atualização."
+        }
+        $verifyOutput | ForEach-Object { Write-Host $_ }
+    } finally {
+        if ([string]::IsNullOrEmpty($previousKeyPassword)) {
+            Remove-Item Env:PB_KEYSTORE_PASS -ErrorAction SilentlyContinue
+        } else {
+            $env:PB_KEYSTORE_PASS = $previousKeyPassword
+        }
+        $keyPassword = $null
+        if ($null -ne $secureKeyPassword) { $secureKeyPassword.Dispose() }
+    }
     Write-Host "APK criado: $finalApk" -ForegroundColor Green
 
 

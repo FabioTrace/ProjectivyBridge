@@ -4,8 +4,6 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.AppOpsManager;
-import android.app.usage.UsageStats;
-import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -94,8 +92,12 @@ public final class ManagerActivity extends Activity {
     private TextView globalStatus;
     private TextView homeBridgeStateValue;
     private TextView homeRamValue;
+    private TextView homeLatencyValue;
+    private TextView homeAutoCleanupValue;
     private RamBarView homeRamBar;
     private TextView settingsBridgeStateValue;
+    private TextView settingsUsageStateValue;
+    private TextView settingsAutoCleanupValue;
 
     private TextView updateStatus;
     private TextView updateLatestValue;
@@ -138,6 +140,8 @@ public final class ManagerActivity extends Activity {
     private TextView perfThermalValue;
     private TextView perfFrameValue;
     private TextView perfTrimValue;
+    private TextView perfHomeLatencyValue;
+    private TextView perfHomeAverageValue;
     private TextView benchmarkValue;
     private MemoryTrendView memoryTrendView;
 
@@ -178,6 +182,15 @@ public final class ManagerActivity extends Activity {
         }
     };
 
+    // Atualiza RAM/latência da Início a cada 3 s enquanto a página está visível.
+    private final Runnable homeTicker = new Runnable() {
+        @Override public void run() {
+            if (uiDetached || !"INÍCIO".equals(currentPage) || isFinishing()) return;
+            refreshDynamicStatus();
+            main.postDelayed(this, 3000L);
+        }
+    };
+
     private final Window.OnFrameMetricsAvailableListener frameMetricsListener =
             new Window.OnFrameMetricsAvailableListener() {
         @Override public void onFrameMetricsAvailable(Window window, FrameMetrics metrics, int dropCount) {
@@ -214,6 +227,8 @@ public final class ManagerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // No Keeper (API 25-27), começar/recomeçar assim que o usuário conceder Usage Access.
+        if (Build.VERSION.SDK_INT < 28 && RamGuardian.hasUsageAccess(this)) Keeper.start(this);
         if (waitingForInstallPermission) {
             waitingForInstallPermission = false;
             if (canInstallUnknownSources() && pendingApk != null && pendingApk.exists()) {
@@ -245,6 +260,7 @@ public final class ManagerActivity extends Activity {
 
     @Override protected void onStop() {
         stopPerformanceMonitor();
+        main.removeCallbacks(homeTicker);
         if (processResults != null) processResults.removeAllViews();
         currentCandidates.clear();
         super.onStop();
@@ -255,6 +271,12 @@ public final class ManagerActivity extends Activity {
         main.removeCallbacksAndMessages(null);
         workerExecutor.shutdownNow();
         super.onDestroy();
+    }
+
+    /** Em TV, "Voltar" volta para a Início em vez de fechar o app direto de uma aba. */
+    @Override public void onBackPressed() {
+        if (!"INÍCIO".equals(currentPage) && !uiDetached && pageContent != null) showPage("INÍCIO");
+        else super.onBackPressed();
     }
 
     @Override public void onTrimMemory(int level) {
@@ -275,6 +297,7 @@ public final class ManagerActivity extends Activity {
         uiDetached = true;
         scanGeneration++;
         cleanupGeneration++;
+        main.removeCallbacks(homeTicker);
         if (memoryTrendView != null) memoryTrendView.clearSamples();
         if (processResults != null) processResults.removeAllViews();
         if (pageContent != null) pageContent.removeAllViews();
@@ -286,8 +309,12 @@ public final class ManagerActivity extends Activity {
         globalStatus = null;
         homeBridgeStateValue = null;
         homeRamValue = null;
+        homeLatencyValue = null;
+        homeAutoCleanupValue = null;
         homeRamBar = null;
         settingsBridgeStateValue = null;
+        settingsUsageStateValue = null;
+        settingsAutoCleanupValue = null;
         updateStatus = null;
         updateLatestValue = null;
         updateFileValue = null;
@@ -301,6 +328,8 @@ public final class ManagerActivity extends Activity {
         perfThermalValue = null;
         perfFrameValue = null;
         perfTrimValue = null;
+        perfHomeLatencyValue = null;
+        perfHomeAverageValue = null;
         benchmarkValue = null;
         memoryTrendView = null;
         processScanStatus = null;
@@ -396,7 +425,7 @@ public final class ManagerActivity extends Activity {
         titleWrap.addView(brand);
         header.addView(titleWrap, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView version = text(safe(Build.MODEL) + "  ·  v2.6.0", 11, MUTED, false);
+        TextView version = text(safe(Build.MODEL) + "  ·  v2.7.0", 11, MUTED, false);
         version.setSingleLine(true);
         header.addView(version);
         root.addView(header);
@@ -687,17 +716,23 @@ public final class ManagerActivity extends Activity {
     }
 
     private void showPage(String page) {
+        if (pageContent == null) { currentPage = page; return; }
         if (!"DESEMPENHO".equals(page)) {
             stopPerformanceMonitor();
             if (processResults != null) processResults.removeAllViews();
             currentCandidates.clear();
         }
+        if (!"INÍCIO".equals(page)) main.removeCallbacks(homeTicker);
         currentPage = page;
         refreshNavStyles();
         homeBridgeStateValue = null;
         homeRamValue = null;
+        homeLatencyValue = null;
+        homeAutoCleanupValue = null;
         homeRamBar = null;
         settingsBridgeStateValue = null;
+        settingsUsageStateValue = null;
+        settingsAutoCleanupValue = null;
         updateStatus = null;
         updateLatestValue = null;
         updateFileValue = null;
@@ -712,6 +747,8 @@ public final class ManagerActivity extends Activity {
         perfThermalValue = null;
         perfFrameValue = null;
         perfTrimValue = null;
+        perfHomeLatencyValue = null;
+        perfHomeAverageValue = null;
         benchmarkValue = null;
         memoryTrendView = null;
         processScanStatus = null;
@@ -730,9 +767,13 @@ public final class ManagerActivity extends Activity {
         if ("INÍCIO".equals(currentPage)) {
             if (homeBridgeStateValue != null) homeBridgeStateValue.setText(bridgeState());
             if (homeRamValue != null) homeRamValue.setText(systemRamSummary());
+            if (homeLatencyValue != null) homeLatencyValue.setText(homeLatencySummary());
+            if (homeAutoCleanupValue != null) homeAutoCleanupValue.setText(autoCleanupStatus(false));
             updateRamBar(homeRamBar);
         } else if ("CONFIGURAÇÕES".equals(currentPage)) {
             if (settingsBridgeStateValue != null) settingsBridgeStateValue.setText(bridgeState());
+            if (settingsUsageStateValue != null) settingsUsageStateValue.setText(usageAccessSummary());
+            if (settingsAutoCleanupValue != null) settingsAutoCleanupValue.setText(autoCleanupStatus(false));
         }
     }
 
@@ -779,8 +820,7 @@ public final class ManagerActivity extends Activity {
         updateRamBar(homeRamBar);
         homeRamValue = addLine(memory, "RAM disponível / total", systemRamSummary());
         addLine(memory, "Heap do Bridge", ownMemorySummary());
-        addLine(memory, "Limpeza automática de RAM", RamGuardian.isAutoEnabled(this)
-                ? "Ativo (preserva último app e Projectivy)" : "Desativado");
+        homeAutoCleanupValue = addLine(memory, "Limpeza automática de RAM", autoCleanupStatus(false));
 
         LinearLayout device = card();
         device.addView(text("Sistema e Bridge", 15, TEXT, true));
@@ -788,10 +828,12 @@ public final class ManagerActivity extends Activity {
         addLine(device, "Projectivy", projectivyVersion());
         addLine(device, "Mecanismo HOME", mechanismName());
         homeBridgeStateValue = addLine(device, "Estado do Bridge", bridgeState());
-        addLine(device, "Último tempo HOME → Projectivy", homeLatencySummary());
+        homeLatencyValue = addLine(device, "Último tempo HOME → Projectivy", homeLatencySummary());
         addLine(device, "Aceleração HOME", homeAccelerationState());
         addDivider(device);
         addButton(device, "Atualizar Projectivy", () -> showPage("ATUALIZAÇÕES"), false);
+        main.removeCallbacks(homeTicker);
+        main.post(homeTicker);
     }
 
     private int portraitTitleSize() {
@@ -826,8 +868,7 @@ public final class ManagerActivity extends Activity {
 
         addDivider(live);
         boolean autoGuardianOn = RamGuardian.isAutoEnabled(this);
-        addLine(live, "Limpeza automática de RAM", autoGuardianOn
-                ? "Ativo · preserva Projectivy, último app e caches < 8 MB" : "Desativado pelo usuário");
+        addLine(live, "Limpeza automática de RAM", autoCleanupStatus(true));
         addLine(live, "Último app preservado (o que você estava usando)", RamGuardian.getLastProtectedUserAppDisplay(this));
         addLine(live, "Última limpeza automática", RamGuardian.getLastAutoActionSummary(this));
         addButton(live, autoGuardianOn
@@ -900,8 +941,8 @@ public final class ManagerActivity extends Activity {
         LinearLayout render = card();
         render.addView(text("Redirecionamento HOME e teste de 20s", 15, TEXT, true));
         perfFrameValue = addMetricLine(render, "Quadros lentos da interface", "Coletando…");
-        addLine(render, "HOME → janela Projectivy", homeLatencySummary());
-        addLine(render, "Média HOME → Projectivy", homeAverageSummary());
+        perfHomeLatencyValue = addLine(render, "HOME → janela Projectivy", homeLatencySummary());
+        perfHomeAverageValue = addLine(render, "Média HOME → Projectivy", homeAverageSummary());
         addDivider(render);
         benchmarkValue = text(history.getString("last_benchmark", "Nenhum teste executado nesta instalação."), 12, MUTED, false);
         benchmarkValue.setGravity(Gravity.TOP);
@@ -1057,6 +1098,8 @@ public final class ManagerActivity extends Activity {
 
         if (perfThermalValue != null) perfThermalValue.setText(thermalSummary());
         if (perfTrimValue != null) perfTrimValue.setText(lastTrimSummary());
+        if (perfHomeLatencyValue != null) perfHomeLatencyValue.setText(homeLatencySummary());
+        if (perfHomeAverageValue != null) perfHomeAverageValue.setText(homeAverageSummary());
         if (perfFrameValue != null) {
             if (frameCount == 0L) perfFrameValue.setText("Aguardando quadros…");
             else {
@@ -1154,68 +1197,15 @@ public final class ManagerActivity extends Activity {
 
     /** Critical packages that must NEVER be touched by any cleanup path. */
     private boolean isProtectedCriticalPackage(String name, Set<String> activeHelpers) {
-        if (name == null || name.isEmpty()) return true;
-        if (getPackageName().equals(name) || PROJECTIVY.equals(name)) return true;
-        if (activeHelpers != null && activeHelpers.contains(name)) return true;
-        if ("com.android.systemui".equals(name)
-                || "android".equals(name)
-                || "com.amazon.tv.launcher".equals(name)
-                || "com.amazon.tv.settings.v2".equals(name)
-                || "com.amazon.device.software.ota".equals(name)
-                || "com.amazon.venezia".equals(name)
-                || "com.amazon.tv.ime".equals(name)
-                || "com.amazon.bluetoothinternals".equals(name)
-                || "com.amazon.whisperlink.core.android".equals(name)) {
-            return true;
-        }
-        String lower = name.toLowerCase(Locale.US);
-        return lower.contains("dnsfilter")
-                || lower.contains("adguard")
-                || lower.contains("wireguard")
-                || lower.contains("openvpn")
-                || lower.contains("tailscale")
-                || lower.contains("inputmethod")
-                || lower.contains("keyboard");
+        return RamGuardian.isProtectedCriticalPackage(this, name, activeHelpers);
     }
 
     private Set<String> collectProtectedHelpers() {
-        Set<String> protectedSet = new HashSet<>();
-        try {
-            String acc = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (acc != null) {
-                for (String entry : acc.split(":")) {
-                    int slash = entry.indexOf('/');
-                    if (slash > 0) protectedSet.add(entry.substring(0, slash));
-                }
-            }
-        } catch (Throwable ignored) { }
-        try {
-            String ime = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
-            if (ime != null) {
-                int slash = ime.indexOf('/');
-                if (slash > 0) protectedSet.add(ime.substring(0, slash));
-            }
-        } catch (Throwable ignored) { }
-        protectedSet.addAll(RamGuardian.getUserProtected(this));
-        return protectedSet;
+        return RamGuardian.collectProtectedHelpers(this);
     }
 
     private Set<String> collectRecentlyActivePackages(long windowMs) {
-        Set<String> recent = new HashSet<>();
-        try {
-            UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-            if (usm == null) return recent;
-            long now = System.currentTimeMillis();
-            List<UsageStats> stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - windowMs, now);
-            if (stats != null) {
-                for (UsageStats s : stats) {
-                    if (s != null && s.getLastTimeUsed() >= now - windowMs && s.getPackageName() != null) {
-                        recent.add(s.getPackageName());
-                    }
-                }
-            }
-        } catch (Throwable ignored) { }
-        return recent;
+        return RamGuardian.collectRecentUsedPackages(this, windowMs);
     }
 
     /**
@@ -1231,6 +1221,10 @@ public final class ManagerActivity extends Activity {
         processScanStatus.setText("Analisando processos elegíveis em segundo plano…");
 
         workerExecutor.execute(() -> {
+            if (!RamGuardian.hasUsageAccess(this)) {
+                postScanError(generation, "Ative Uso de Apps em Configurações para que a análise preserve os aplicativos usados recentemente.");
+                return;
+            }
             final ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
             if (am == null) {
                 postScanError(generation, "ActivityManager indisponível.");
@@ -1242,6 +1236,12 @@ public final class ManagerActivity extends Activity {
             String emptyMessage;
 
             String lastProtectedApp = RamGuardian.getLastProtectedUserApp(this);
+            long keepWarmMs = Math.max(90_000L, RamGuardian.getKeepWarmMinutes(this) * 60_000L);
+            Set<String> protectedRecent = collectRecentlyActivePackages(keepWarmMs);
+            if (protectedRecent == null) {
+                postScanError(generation, "Não foi possível ler o histórico de Uso de Apps. Nenhum processo será listado para limpeza até a consulta funcionar.");
+                return;
+            }
             if (pssExposed) {
                 List<ActivityManager.RunningAppProcessInfo> running;
                 try { running = am.getRunningAppProcesses(); }
@@ -1268,7 +1268,8 @@ public final class ManagerActivity extends Activity {
                         if (chosen != null && !chosen.equals(pkg)) { ambiguous = true; break; }
                         chosen = pkg;
                     }
-                    if (chosen == null || ambiguous || isProtectedCriticalPackage(chosen, protectedHelpers)) continue;
+                    if (chosen == null || ambiguous || protectedRecent.contains(chosen)
+                            || isProtectedCriticalPackage(chosen, protectedHelpers)) continue;
                     PackageInfo packageInfo = pkgInfoCache.get(chosen);
                     if (packageInfo == null && !pkgInfoCache.containsKey(chosen)) {
                         try { packageInfo = getPackageManager().getPackageInfo(chosen, 0); }
@@ -1332,10 +1333,13 @@ public final class ManagerActivity extends Activity {
                 });
                 emptyMessage = "Nenhum processo em cache foi encontrado em segundo plano com PSS mensurável.";
             } else {
-                Set<String> veryRecent = collectRecentlyActivePackages(45000L);
                 Set<String> recentSession = collectRecentlyActivePackages(2L * 60L * 60L * 1000L);
+                if (recentSession == null) {
+                    postScanError(generation, "Não foi possível consultar a lista de apps recentes. Nenhum processo será disponibilizado para limpeza.");
+                    return;
+                }
                 for (String pkg : recentSession) {
-                    if (isProtectedCriticalPackage(pkg, protectedHelpers) || veryRecent.contains(pkg) || pkg.equals(lastProtectedApp)) continue;
+                    if (isProtectedCriticalPackage(pkg, protectedHelpers) || protectedRecent.contains(pkg) || pkg.equals(lastProtectedApp)) continue;
                     if (isSafeOptionalAmazonPackage(pkg) || pkg.startsWith("com.amazon.") || pkg.startsWith("amazon.")
                             || autoRestartedPackages.contains(pkg) || RamGuardian.isAutoRestarted(pkg)) continue;
                     try {
@@ -1491,29 +1495,7 @@ public final class ManagerActivity extends Activity {
 
     /** Re-reads the process list and PSS immediately before any cleanup request on API <= 28. */
     private long measureCurrentBackgroundPss(ActivityManager am, String packageName) {
-        long totalPssKb = 0L;
-        List<ActivityManager.RunningAppProcessInfo> current;
-        try { current = am.getRunningAppProcesses(); }
-        catch (Throwable ignored) { return 0L; }
-        if (current == null) return 0L;
-        for (ActivityManager.RunningAppProcessInfo proc : current) {
-            if (proc == null || proc.pid <= 0 || proc.uid == android.os.Process.myUid()
-                    || proc.importance < ActivityManager.RunningAppProcessInfo.IMPORTANCE_BACKGROUND
-                    || proc.pkgList == null || proc.pkgList.length == 0) continue;
-            boolean matches = true;
-            for (String pkg : proc.pkgList) {
-                if (!packageName.equals(pkg)) { matches = false; break; }
-            }
-            if (!matches) continue;
-            try {
-                Debug.MemoryInfo[] infos = am.getProcessMemoryInfo(new int[] { proc.pid });
-                if (infos != null && infos.length > 0 && infos[0] != null) {
-                    int pss = infos[0].getTotalPss();
-                    if (pss > 0) totalPssKb += pss;
-                }
-            } catch (Throwable ignored) { }
-        }
-        return totalPssKb;
+        return RamGuardian.measureBackgroundPss(am, packageName);
     }
 
     private void confirmEndBackgroundPackage(ProcessCandidate candidate) {
@@ -1563,6 +1545,15 @@ public final class ManagerActivity extends Activity {
         if (processCleanupResult != null) processCleanupResult.setText("Aguardando estabilização de RAM (3,5 s)…");
 
         workerExecutor.execute(() -> {
+            if (!RamGuardian.hasUsageAccess(this)) {
+                main.post(() -> {
+                    if (!isFinishing() && processScanStatus != null) {
+                        processScanStatus.setText("Uso de Apps foi revogado. Ative a permissão antes de encerrar processos.");
+                    }
+                    if (processCleanupResult != null) processCleanupResult.setText("");
+                });
+                return;
+            }
             ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
             if (am == null) {
                 main.post(() -> {
@@ -1571,6 +1562,16 @@ public final class ManagerActivity extends Activity {
                 return;
             }
             Set<String> protectedHelpers = collectProtectedHelpers();
+            long keepWarmMs = Math.max(90_000L, RamGuardian.getKeepWarmMinutes(this) * 60_000L);
+            Set<String> protectedRecent = collectRecentlyActivePackages(keepWarmMs);
+            if (protectedRecent == null) {
+                main.post(() -> {
+                    if (!isFinishing() && processScanStatus != null) processScanStatus.setText("Não foi possível consultar Uso de Apps; limpeza cancelada por segurança.");
+                    if (processCleanupResult != null) processCleanupResult.setText("");
+                });
+                return;
+            }
+            String lastProtectedApp = RamGuardian.getLastProtectedUserApp(this);
             ActivityManager.MemoryInfo before = new ActivityManager.MemoryInfo();
             try { am.getMemoryInfo(before); lastRamBeforeCleanup = before.availMem; }
             catch (Throwable ignored) { lastRamBeforeCleanup = -1L; }
@@ -1578,7 +1579,9 @@ public final class ManagerActivity extends Activity {
             final List<String> requestedPkgs = new ArrayList<>();
             long revalidatedPssKb = 0L;
             for (ProcessCandidate candidate : targets) {
-                if (isProtectedCriticalPackage(candidate.packageName, protectedHelpers)) continue;
+                if (protectedRecent.contains(candidate.packageName)
+                        || candidate.packageName.equals(lastProtectedApp)
+                        || isProtectedCriticalPackage(candidate.packageName, protectedHelpers)) continue;
                 try {
                     PackageInfo packageInfo = getPackageManager().getPackageInfo(candidate.packageName, 0);
                     ApplicationInfo appInfo = packageInfo.applicationInfo;
@@ -1812,15 +1815,14 @@ public final class ManagerActivity extends Activity {
         LinearLayout permissions = card();
         permissions.addView(text("Permissões e proteção automática", 15, TEXT, true));
         settingsBridgeStateValue = addLine(permissions, "Estado do Bridge", bridgeState());
-        addLine(permissions, "Limpeza automática de RAM", RamGuardian.isAutoEnabled(this) ? "Ativo (automático)" : "Desativado");
+        settingsAutoCleanupValue = addLine(permissions, "Limpeza automática de RAM", autoCleanupStatus(false));
+        settingsUsageStateValue = addLine(permissions, "Uso de Apps", usageAccessSummary());
         addLine(permissions, "Transição HOME", isBlackCoverEnabled() ? "Cobertura escura (oculta tela Amazon)" : "Direta (sem tela preta)");
         addDivider(permissions);
-        addButton(permissions, "Abrir Acessibilidade", () -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS), true);
-        if (Build.VERSION.SDK_INT <= 27 || Build.VERSION.SDK_INT >= 29) {
-            addButton(permissions,
-                    Build.VERSION.SDK_INT <= 27 ? "Abrir Uso de Apps (Fire OS 6)" : "Abrir Uso de Apps (Fire OS 8)",
-                    () -> openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS), false);
+        if (Build.VERSION.SDK_INT >= 28) {
+            addButton(permissions, "Abrir Acessibilidade", () -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS), true);
         }
+        addButton(permissions, "Abrir Uso de Apps", () -> openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS), false);
         addButton(permissions, RamGuardian.isAutoEnabled(this)
                 ? "Desativar limpeza automática de RAM"
                 : "Ativar limpeza automática de RAM", () -> {
@@ -1837,7 +1839,10 @@ public final class ManagerActivity extends Activity {
             logEvent("Transição HOME: " + (nextCover ? "cobertura escura" : "direta sem tela preta"));
             showPage("CONFIGURAÇÕES");
         }, false);
-        TextView note = text("Habilite Projectivy HOME Guard em Acessibilidade para o atalho HOME funcionar.", 12, MUTED, false);
+        String permissionNote = Build.VERSION.SDK_INT < 28
+                ? "No API 25–27, conceda Uso de Apps para iniciar o Keeper e redirecionar HOME."
+                : "Habilite Projectivy HOME Guard em Acessibilidade para redirecionar HOME. Uso de Apps é necessário para proteger apps recentes e liberar a análise/limpeza segura.";
+        TextView note = text(permissionNote, 12, MUTED, false);
         LinearLayout.LayoutParams n = new LinearLayout.LayoutParams(-1, -2);
         n.topMargin = dp(8);
         permissions.addView(note, n);
@@ -1887,11 +1892,16 @@ public final class ManagerActivity extends Activity {
             }
         } catch (Exception e) { logs.addView(text("Não foi possível ler o histórico local.", 13, WARN, false)); }
         addDivider(logs);
-        addButton(logs, "Limpar histórico", () -> {
-            history.edit().putString("events", "[]").apply();
-            logEvent("Histórico reiniciado");
-            showPage("REGISTROS");
-        }, false);
+        addButton(logs, "Limpar histórico", () -> new AlertDialog.Builder(this)
+                .setTitle("Limpar histórico?")
+                .setMessage("Todos os eventos registrados nesta instalação serão removidos.")
+                .setNegativeButton("CANCELAR", (dialog, which) -> dialog.dismiss())
+                .setPositiveButton("LIMPAR", (dialog, which) -> {
+                    history.edit().putString("events", "[]").apply();
+                    logEvent("Histórico reiniciado");
+                    showPage("REGISTROS");
+                })
+                .show(), false);
     }
 
     private String safe(String value) { return value == null || value.trim().isEmpty() ? "—" : value; }
@@ -1904,10 +1914,25 @@ public final class ManagerActivity extends Activity {
     }
 
     private String mechanismName() {
-        if (Build.VERSION.SDK_INT == 25) return "Fire OS 6 • Keeper";
+        if (Build.VERSION.SDK_INT < 28) return "Fire OS 6 • Keeper (API " + Build.VERSION.SDK_INT + ")";
         if (Build.VERSION.SDK_INT == 28) return "Fire OS 7 • Guard";
         if (Build.VERSION.SDK_INT == 30) return "Fire OS 8 • Guard";
         return "API " + Build.VERSION.SDK_INT + " • Guard";
+    }
+
+    private String usageAccessSummary() {
+        if (RamGuardian.hasUsageAccess(this)) return "Permitido";
+        return Build.VERSION.SDK_INT < 28
+                ? "Não permitido (necessário para o Keeper e para a limpeza segura)"
+                : "Não permitido (necessário para preservar apps recentes e analisar/limpar com segurança)";
+    }
+
+    private String autoCleanupStatus(boolean includeDetails) {
+        if (!RamGuardian.isAutoEnabled(this)) return "Desativado pelo usuário";
+        if (!RamGuardian.hasUsageAccess(this)) return "Ativo · aguardando Uso de Apps para proteger apps recentes";
+        return includeDetails
+                ? "Ativo · preserva Projectivy, último app, apps recentes e apps protegidos"
+                : "Ativo (automático)";
     }
 
     private String bridgeState() {
@@ -1917,14 +1942,12 @@ public final class ManagerActivity extends Activity {
             boolean active = master == 1 && enabled != null && enabled.toLowerCase(Locale.US).contains("tv.dumbtv.home/tv.dumbtv.home.guard");
             return active ? "Guard habilitado" : "Guard não habilitado";
         }
-        if (Build.VERSION.SDK_INT == 25) {
-            try {
-                AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
-                int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName());
-                return mode == AppOpsManager.MODE_ALLOWED ? "Usage Access permitido" : "Usage Access não permitido";
-            } catch (Throwable ignored) { return "Não foi possível consultar Usage Access"; }
-        }
-        return "API não suportada por esta versão";
+        // Fire OS 6 (API 25-27): o mecanismo é o Keeper, que depende de Usage Access.
+        try {
+            AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED ? "Usage Access permitido" : "Usage Access não permitido";
+        } catch (Throwable ignored) { return "Não foi possível consultar Usage Access"; }
     }
 
     private String homeAccelerationState() {
@@ -1942,7 +1965,7 @@ public final class ManagerActivity extends Activity {
     }
 
     private String homeLatencySummary() {
-        if (Build.VERSION.SDK_INT == 25) return "Não disponível no Keeper/API 25";
+        if (Build.VERSION.SDK_INT < 28) return "Não disponível no Keeper (API " + Build.VERSION.SDK_INT + ")";
         SharedPreferences perf = getSharedPreferences("home_performance", MODE_PRIVATE);
         long millis = perf.getLong("last_ms", -1L);
         long wall = perf.getLong("last_wall_ms", 0L);
@@ -1952,7 +1975,7 @@ public final class ManagerActivity extends Activity {
     }
 
     private String homeAverageSummary() {
-        if (Build.VERSION.SDK_INT == 25) return "Não disponível no Keeper/API 25";
+        if (Build.VERSION.SDK_INT < 28) return "Não disponível no Keeper (API " + Build.VERSION.SDK_INT + ")";
         SharedPreferences perf = getSharedPreferences("home_performance", MODE_PRIVATE);
         int samples = perf.getInt("samples", 0);
         long average = perf.getLong("average_ms", -1L);
@@ -1975,18 +1998,11 @@ public final class ManagerActivity extends Activity {
     }
 
     private String signedBytes(long n) {
-        if (n > 0L) return "+" + formatBytes(n);
-        if (n < 0L) return "−" + formatBytes(-n);
-        return "0 B";
+        return RamGuardian.signedBytes(n);
     }
 
     private String formatBytes(long n) {
-        if (n < 1024L) return n + " B";
-        double value = n / 1024.0;
-        if (value < 1024.0) return String.format(Locale.US, "%.0f KB", value);
-        value /= 1024.0;
-        if (value < 1024.0) return String.format(Locale.US, "%.1f MB", value);
-        return String.format(Locale.US, "%.2f GB", value / 1024.0);
+        return RamGuardian.formatBytes(n);
     }
 
     private boolean isBlackCoverEnabled() {
@@ -2027,7 +2043,10 @@ public final class ManagerActivity extends Activity {
     }
 
     private void checkLatest(boolean showResult) {
-        if (latestCheckInProgress) return;
+        if (latestCheckInProgress) {
+            if (showResult) setGlobalNotice("Consulta ao GitHub já em andamento…");
+            return;
+        }
         latestCheckInProgress = true;
         if (showResult) setGlobalNotice("Consultando a versão oficial no GitHub…");
         new Thread(() -> {

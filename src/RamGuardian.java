@@ -376,27 +376,40 @@ final class RamGuardian {
         }
     }
 
-    private static Set<String> collectRecentUsedPackages(Context app, long windowMs) {
-        Set<String> recent = new HashSet<>();
-        if (!hasUsageAccess(app)) return recent;
+    /** Usado também pela ManagerActivity para o mesmo critério de "recente". */
+    static Set<String> collectRecentUsedPackages(Context app, long windowMs) {
+        if (!hasUsageAccess(app)) return null;
         try {
             UsageStatsManager usm = (UsageStatsManager) app.getSystemService(Context.USAGE_STATS_SERVICE);
-            if (usm == null) return recent;
+            if (usm == null) return null;
             long now = System.currentTimeMillis();
             List<UsageStats> stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - windowMs, now);
-            if (stats != null) {
-                for (UsageStats s : stats) {
-                    if (s != null && s.getPackageName() != null && s.getLastTimeUsed() >= now - windowMs) {
-                        recent.add(s.getPackageName());
-                    }
+            // null indica falha de consulta; lista vazia é uma resposta válida sem apps recentes.
+            if (stats == null) return null;
+            Set<String> recent = new HashSet<>();
+            for (UsageStats s : stats) {
+                if (s != null && s.getPackageName() != null && s.getLastTimeUsed() >= now - windowMs) {
+                    recent.add(s.getPackageName());
                 }
             }
-        } catch (Throwable ignored) { }
-        return recent;
+            return recent;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static void evaluateAndTrim(Context app, String triggerSource) {
         if (!isAutoEnabled(app)) return;
+        // Sem Usage Access não é possível provar que os apps recentes estão protegidos.
+        // A limpeza continua habilitada, mas aguarda a permissão em vez de arriscar o app do usuário.
+        if (!hasUsageAccess(app)) {
+            SharedPreferences prefs = app.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE);
+            String waiting = "Aguardando permissão de Uso de Apps para preservar apps recentes";
+            if (!waiting.equals(prefs.getString(KEY_LAST_ACTION, null))) {
+                prefs.edit().putString(KEY_LAST_ACTION, waiting).apply();
+            }
+            return;
+        }
         long nowElapsed = SystemClock.elapsedRealtime();
         if (lastAutoRunElapsedMs > 0L && nowElapsed - lastAutoRunElapsedMs < AUTO_COOLDOWN_MS) return;
 
@@ -422,6 +435,7 @@ final class RamGuardian {
             if (running == null || running.isEmpty()) return;
 
             Set<String> recentUsage = collectRecentUsedPackages(app, Math.max(90_000L, getKeepWarmMinutes(app) * 60_000L));
+            if (recentUsage == null) return; // Falha fechada: sem histórico confiável, não encerrar apps.
             Map<String, Boolean> eligiblePkgCache = new HashMap<>();
             List<String> candidatePkgs = new ArrayList<>();
             List<Integer> candidatePids = new ArrayList<>();
@@ -507,7 +521,6 @@ final class RamGuardian {
                 }
             });
         } else {
-            if (!hasUsageAccess(app)) return;
             UsageStatsManager usm = (UsageStatsManager) app.getSystemService(Context.USAGE_STATS_SERVICE);
             if (usm == null) return;
             long wallNow = System.currentTimeMillis();
@@ -651,13 +664,13 @@ final class RamGuardian {
         }
     }
 
-    private static String signedBytes(long n) {
+    static String signedBytes(long n) {
         if (n > 0L) return "+" + formatBytes(n);
         if (n < 0L) return "-" + formatBytes(-n);
         return "0 B";
     }
 
-    private static String formatBytes(long n) {
+    static String formatBytes(long n) {
         if (n < 1024L) return n + " B";
         double value = n / 1024.0;
         if (value < 1024.0) return String.format(Locale.US, "%.0f KB", value);

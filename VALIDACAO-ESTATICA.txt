@@ -1,9 +1,26 @@
-VALIDAÇÃO — PROJECTIVY BRIDGE 2.6.0
+VALIDAÇÃO — PROJECTIVY BRIDGE 2.7.1
 
-Verificado:
-[OK] RamGuardian.java e ManagerActivity.java compilam com javac 17 (--release 8, -Xlint:all) contra android.jar API 25 junto com as fontes do DumbTV v1.13, sem erros e sem avisos nos arquivos do projeto (R.java simulado, pois o aapt2 só roda no Windows).
-[OK] Todos os tokens exigidos pelo GERAR-APK.ps1 continuam presentes; não há System.gc(), force-stop nem CLEANUP_ALLOWLIST.
+Verificado estaticamente:
+[OK] Java submetido ao parser do javac (source/target 8); não foram encontrados erros de sintaxe. O ambiente não inclui android.jar, portanto os símbolos Android não puderam ser resolvidos nesta checagem.
+[OK] Dez here-strings do PowerShell conferidos em pares; não há parser PowerShell instalado neste ambiente para uma validação semântica completa.
+[OK] Keeper usa NotificationChannel em API 26+ por reflection; o código continua compilável contra android.jar API 25 sem referências diretas a APIs 26+.
+[OK] Keeper usa startForegroundService em API 26/27 por reflection e startService em API 25.
+[OK] startForeground é chamado no onCreate antes de iniciar a thread de monitoramento.
+[OK] Keeper só inicia com Usage Access; ManagerActivity tenta iniciá-lo ao retornar das configurações depois da concessão; BootReceiver é registrado para BOOT_COMPLETED e MY_PACKAGE_REPLACED.
+[OK] PACKAGE_USAGE_STATS é mantida sem maxSdkVersion, permitindo concessão também em API 28/30.
+[OK] ManagerActivity apresenta Uso de Apps em todas as APIs; API 28 não depende da permissão para Guard/HOME, mas a usa para proteção recente e limpeza segura.
+[OK] Limpeza automática continua default true e nenhuma migração altera preferências existentes.
+[OK] Limpeza automática/manual não prossegue sem Usage Access; se UsageStatsManager falhar ou retornar null, a limpeza aborta (fail-closed). A limpeza manual exclui apps dentro da janela recente e revalida permissão, apps recentes, último app, denylist e apps protegidos imediatamente antes da ação.
+[OK] Gerador usa versionCode 24 / versionName 1.20-ProjectivyBridge-2.7.1.
+[OK] Status da limpeza automática nas telas Início/Configurações é atualizado ao retornar de Uso de Apps.
+[OK] Senha não fica hardcoded; prompt SecureString ou PB_KEYSTORE_PASS; keytool/apksigner usam a variável de ambiente.
+[OK] Assinatura do novo APK é comparada com o SHA-256 do certificado do APK 2.7.0 incluído no pacote de revisão.
 
-NÃO verificado (exige Windows / Fire TV):
-[ ] Execução do GERAR-APK.ps1 (patch do Guard.java, aapt2, d8, assinatura).
-[ ] Instalação do APK assinado e teste físico em Fire OS 6/7/8.
+Limitações / testes pendentes:
+[ ] Compilação real do GERAR-APK.ps1 em Windows com JDK 17, API 25 e Build Tools 34.0.0.
+[ ] Teste de inicialização do Keeper/NotificationChannel em hardware API 26/27 (o Fire Stick 3 de referência usa API 28).
+[ ] Teste de permissão Usage Access e limpeza no Fire TV Stick 3/API 28 e em Fire OS 6/API 25.
+[ ] Teste da listagem e limpeza por Usage Access no Fire OS 8/API 30.
+[ ] Comparação do certificado SHA-256 com o APK efetivamente instalado da Bridge v6. A impressão digital de referência foi extraída do APK 2.7.0 fornecido; a igualdade com a instalação existente não foi verificada diretamente.
+
+O APK 2.7.0 anterior foi removido de SAIDA para não ser confundido com um APK 2.7.1 corrigido. Gere novamente no Windows antes de instalar.

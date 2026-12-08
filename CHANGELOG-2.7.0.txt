@@ -1,0 +1,23 @@
+PROJECTIVY BRIDGE 2.7.0 — 7 de dezembro de 2026
+GERAR-APK.ps1
+- versionCode 23 / versionName 1.19-ProjectivyBridge-2.7.0 (assinatura original Bridge v6 continua obrigatória).
+
+ManagerActivity.java
+- Corrigido o diagnóstico nas APIs 26/27 (fora da API 25): mecanismo agora exibe "Keeper", o Estado do Bridge consulta o Usage Access do Keeper e a latência/média HOME explicam que só existem no Guard (API 28+). Antes, essas linhas mostravam "API não suportada" ou "Guard" incorretamente.
+- RAM, barra de memória e o último tempo HOME → Projectivy atualizam ao vivo na tela Início (a cada 3 s), sem precisar sair e voltar da página.
+- Latência e média HOME → Projectivy atualizam ao vivo na tela Desempenho durante o monitoramento.
+- Configurações passa a mostrar o status de Uso de Apps (Permitido / Não permitido), necessário para o Keeper e para a análise de apps.
+- "Limpar histórico" agora pede confirmação antes de apagar os eventos (consistente com as demais ações destrutivas).
+- Botão Voltar do controle remoto retorna à Início a partir de qualquer aba, em vez de fechar o app.
+- Consulta de versão já em andamento informa "Consulta ao GitHub já em andamento…" em vez de ignorar o clique em silêncio.
+- Proteção crítica de pacotes, coleta de apps recentes, leitura de PSS na revalidação e formatação de bytes delegados ao RamGuardian: implementação única, sem divergência possível entre os dois caminhos de limpeza. O sinal de negativo das variações de RAM foi unificado.
+- Texto da limpeza automática na Desempenho atualizado para refletir as proteções reais (apps recentes e caches leves, não apenas "caches < 8 MB").
+- showPage protegido contra a árvore nula quando a interface foi liberada por pressão de memória.
+
+RamGuardian.java
+- Auxiliares de formatação (formatBytes/signedBytes), leitura recente de Uso de Apps (collectRecentUsedPackages) e verificação de pacotes críticos passam a ser compartilhados com a ManagerActivity; as listas de proteção Amazon opcionais permanecem duplicadas de propósito, pois o GERAR-APK.ps1 exige os tokens no gerenciador.
+
+Documentação
+- README.md escrito (o repositório estava sem descrição).
+- LEIA-ME.txt corrigido: a limpeza em lote existe desde a 2.5.0 (o texto antigo negava); no Fire OS 8 a listagem funciona por Uso de Apps (o texto antigo dizia "desativada"); matriz da API 30 corrigida; versão 2.7.0 / versionCode 23.
+- VALIDACAO-ESTATICA.txt reexecutado com os resultados da 2.7.0.
