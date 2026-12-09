@@ -1,26 +1,43 @@
-VALIDAÇÃO — PROJECTIVY BRIDGE 2.7.1
+VALIDAÇÃO — PROJECTIVY BRIDGE 2.8.1
 
-Verificado estaticamente:
-[OK] Java submetido ao parser do javac (source/target 8); não foram encontrados erros de sintaxe. O ambiente não inclui android.jar, portanto os símbolos Android não puderam ser resolvidos nesta checagem.
-[OK] Dez here-strings do PowerShell conferidos em pares; não há parser PowerShell instalado neste ambiente para uma validação semântica completa.
-[OK] Keeper usa NotificationChannel em API 26+ por reflection; o código continua compilável contra android.jar API 25 sem referências diretas a APIs 26+.
-[OK] Keeper usa startForegroundService em API 26/27 por reflection e startService em API 25.
-[OK] startForeground é chamado no onCreate antes de iniciar a thread de monitoramento.
-[OK] Keeper só inicia com Usage Access; ManagerActivity tenta iniciá-lo ao retornar das configurações depois da concessão; BootReceiver é registrado para BOOT_COMPLETED e MY_PACKAGE_REPLACED.
-[OK] PACKAGE_USAGE_STATS é mantida sem maxSdkVersion, permitindo concessão também em API 28/30.
-[OK] ManagerActivity apresenta Uso de Apps em todas as APIs; API 28 não depende da permissão para Guard/HOME, mas a usa para proteção recente e limpeza segura.
-[OK] Limpeza automática continua default true e nenhuma migração altera preferências existentes.
-[OK] Limpeza automática/manual não prossegue sem Usage Access; se UsageStatsManager falhar ou retornar null, a limpeza aborta (fail-closed). A limpeza manual exclui apps dentro da janela recente e revalida permissão, apps recentes, último app, denylist e apps protegidos imediatamente antes da ação.
-[OK] Gerador usa versionCode 24 / versionName 1.20-ProjectivyBridge-2.7.1.
-[OK] Status da limpeza automática nas telas Início/Configurações é atualizado ao retornar de Uso de Apps.
-[OK] Senha não fica hardcoded; prompt SecureString ou PB_KEYSTORE_PASS; keytool/apksigner usam a variável de ambiente.
-[OK] Assinatura do novo APK é comparada com o SHA-256 do certificado do APK 2.7.0 incluído no pacote de revisão.
+Verificado nesta execução:
+[OK] Testes determinísticos de HomeLaunchPolicy: primeiro lançamento imediato, rajadas coalescadas, novo clique após 250 ms, modo sem retry, alternância de retries em tempo real, cancelamento e limite de tentativas.
+[OK] Testes determinísticos de AlarmConfig: leitura, preservação dos outros parâmetros, inclusão e duplicação de min_futurity.
+[OK] Compilação real de todas as fontes Java contra Android API 25 usando javac --release 8, -Xlint:all e -Werror; nenhum warning/erro.
+[OK] Conversão D8 com --min-api 25, alinhamento zipalign e verificação apksigner em APK de validação.
+[OK] APK de validação contém Guard, AlarmTuning, AlarmConfig, HomeLaunchPolicy e Keeper no DEX.
+[OK] Manifesto gerado: package tv.dumbtv.home, versionCode 26, versionName 1.20-ProjectivyBridge-2.8.1, minSdk 25 e targetSdk 28.
+[OK] Manifesto contém WRITE_SECURE_SETTINGS, PACKAGE_USAGE_STATS sem maxSdkVersion, FOREGROUND_SERVICE, KILL_BACKGROUND_PROCESSES e demais permissões esperadas.
+[OK] res/xml/guard.xml contém typeWindowStateChanged, canRequestFilterKeyEvents=true e flagRequestFilterKeyEvents.
+[OK] ManagerActivity é a única atividade LAUNCHER/LEANBACK_LAUNCHER; a Home legada continua não exportada e sem filtros.
+[OK] AlarmTuning.engage e isOptimized estão restritos ao API 28; release continua restaurando valores órfãos de versões anteriores em qualquer API.
+[OK] O botão "Otimizar alarme HOME" aparece somente quando Build.VERSION.SDK_INT == 28.
+[OK] ManagerActivity chama Guard.refreshAlarmTuning após aplicar/restaurar o ajuste; o Guard atualiza HomeLaunchPolicy em tempo real.
+[OK] GERAR-APK.ps1 passou no parser do PowerShell 7.4.6; os here-strings e a sintaxe estão válidos.
+[OK] Leitura automática da senha via projectivy-bridge.pass e exportação para PB_KEYSTORE_PASS validadas no PowerShell; o arquivo local não deve ser compartilhado.
+[OK] git diff --check sem erros de whitespace.
 
 Limitações / testes pendentes:
-[ ] Compilação real do GERAR-APK.ps1 em Windows com JDK 17, API 25 e Build Tools 34.0.0.
-[ ] Teste de inicialização do Keeper/NotificationChannel em hardware API 26/27 (o Fire Stick 3 de referência usa API 28).
-[ ] Teste de permissão Usage Access e limpeza no Fire TV Stick 3/API 28 e em Fire OS 6/API 25.
-[ ] Teste da listagem e limpeza por Usage Access no Fire OS 8/API 30.
-[ ] Comparação do certificado SHA-256 com o APK efetivamente instalado da Bridge v6. A impressão digital de referência foi extraída do APK 2.7.0 fornecido; a igualdade com a instalação existente não foi verificada diretamente.
+[ ] Teste físico do botão HOME em Fire OS 7/API 28 com e sem WRITE_SECURE_SETTINGS, incluindo concessão da permissão com o Guard já em execução.
+[ ] Teste físico do botão HOME em Fire OS 8/API 30, incluindo rajadas de cliques.
+[ ] Teste físico do Keeper em Fire OS 6/API 25–27.
+[ ] Medição da latência real em cada aparelho; os valores exibidos pelo Manager são medições, não promessas.
+[ ] Comparação do certificado do APK final com a instalação existente da Bridge v6.
 
-O APK 2.7.0 anterior foi removido de SAIDA para não ser confundido com um APK 2.7.1 corrigido. Gere novamente no Windows antes de instalar.
+O APK gerado nesta execução usou uma chave de teste exclusiva para validar o build e NÃO deve ser instalado sobre a versão original. Gere o APK final no Windows com projectivy-bridge.keystore antes de instalar.
+
+
+REVISÃO DE PUBLICAÇÃO — PROJECTIVY BRIDGE 2.8.2
+
+Verificado nesta revisão independente:
+[OK] Ao conectar, Guard chama AlarmTuning.engage somente em API 28 e AlarmTuning.release em todas as demais APIs, limpando valores globais órfãos sem esperar a abertura do Manager.
+[OK] versionCode incrementado de 26 para 27; versionName atualizado para 1.22-ProjectivyBridge-2.8.2.
+[OK] Arquivo projectivy-bridge.pass removido da distribuição; .gitignore cobre senha e formatos comuns de keystore.
+[OK] HomeLaunchPolicyTest passou com javac 21 usando --release 8, -Xlint:all, -Xlint:-options e -Werror.
+[OK] AlarmConfigTest passou com javac 21 usando --release 8, -Xlint:all, -Xlint:-options e -Werror.
+[OK] GERAR-APK.ps1 mantém leitura opcional de senha local e prompt seguro, sem senha embutida no repositório.
+
+Ainda não verificado nesta revisão:
+[ ] Compilação Android completa do APK 2.8.2 com o gerador Windows.
+[ ] Assinatura do APK 2.8.2 com a keystore original e correspondência com o certificado do Bridge instalado.
+[ ] Testes físicos HOME/latência e limpeza de RAM em Fire OS 6/API 25-27, Fire OS 7/API 28 e Fire OS 8/API 30.

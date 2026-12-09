@@ -229,6 +229,13 @@ public final class ManagerActivity extends Activity {
         super.onResume();
         // No Keeper (API 25-27), começar/recomeçar assim que o usuário conceder Usage Access.
         if (Build.VERSION.SDK_INT < 28 && RamGuardian.hasUsageAccess(this)) Keeper.start(this);
+        // A otimização do alarme é exclusiva do Fire OS 7/API 28. Em API 29+ o Guard usa
+        // lançamento direto; um valor órfão deixado por uma versão anterior ainda é restaurado.
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (Build.VERSION.SDK_INT == 28 && isGuardServiceEnabled()) AlarmTuning.engage(this);
+            else AlarmTuning.release(this);
+            Guard.refreshAlarmTuning();
+        }
         if (waitingForInstallPermission) {
             waitingForInstallPermission = false;
             if (canInstallUnknownSources() && pendingApk != null && pendingApk.exists()) {
@@ -425,7 +432,7 @@ public final class ManagerActivity extends Activity {
         titleWrap.addView(brand);
         header.addView(titleWrap, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView version = text(safe(Build.MODEL) + "  ·  v2.7.0", 11, MUTED, false);
+        TextView version = text(safe(Build.MODEL) + "  ·  v2.8.1", 11, MUTED, false);
         version.setSingleLine(true);
         header.addView(version);
         root.addView(header);
@@ -1818,6 +1825,7 @@ public final class ManagerActivity extends Activity {
         settingsAutoCleanupValue = addLine(permissions, "Limpeza automática de RAM", autoCleanupStatus(false));
         settingsUsageStateValue = addLine(permissions, "Uso de Apps", usageAccessSummary());
         addLine(permissions, "Transição HOME", isBlackCoverEnabled() ? "Cobertura escura (oculta tela Amazon)" : "Direta (sem tela preta)");
+        addLine(permissions, "Alarme HOME", AlarmTuning.describe(this));
         addDivider(permissions);
         if (Build.VERSION.SDK_INT >= 28) {
             addButton(permissions, "Abrir Acessibilidade", () -> openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS), true);
@@ -1839,9 +1847,25 @@ public final class ManagerActivity extends Activity {
             logEvent("Transição HOME: " + (nextCover ? "cobertura escura" : "direta sem tela preta"));
             showPage("CONFIGURAÇÕES");
         }, false);
+        if (Build.VERSION.SDK_INT == 28) {
+            addButton(permissions, "Otimizar alarme HOME (Fire OS 7)", () -> {
+                boolean optimized = AlarmTuning.engage(this);
+                Guard.refreshAlarmTuning();
+                String message = optimized
+                        ? "O alarme HOME agora usa min_futurity=0. A abertura pelo Guard não precisa mais aguardar a futurity padrão do Fire OS."
+                        : "O Fire OS não concedeu WRITE_SECURE_SETTINGS. Para liberar a otimização, execute uma vez no computador:\n\nadb shell pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS\n\nDepois volte ao Bridge. A cobertura escura continua ocultando a Amazon enquanto o alarme aguarda.";
+                new AlertDialog.Builder(this)
+                        .setTitle(optimized ? "Alarme HOME otimizado" : "Concessão necessária")
+                        .setMessage(message)
+                        .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
+                        .show();
+                logEvent("Otimização do alarme HOME: " + (optimized ? "aplicada" : "aguardando WRITE_SECURE_SETTINGS"));
+                showPage("CONFIGURAÇÕES");
+            }, false);
+        }
         String permissionNote = Build.VERSION.SDK_INT < 28
                 ? "No API 25–27, conceda Uso de Apps para iniciar o Keeper e redirecionar HOME."
-                : "Habilite Projectivy HOME Guard em Acessibilidade para redirecionar HOME. Uso de Apps é necessário para proteger apps recentes e liberar a análise/limpeza segura.";
+                : "Habilite Projectivy HOME Guard em Acessibilidade para redirecionar HOME. Uso de Apps é necessário para proteger apps recentes e liberar a análise/limpeza segura. No Fire OS 7, WRITE_SECURE_SETTINGS libera min_futurity=0 para o alarme ser imediato.";
         TextView note = text(permissionNote, 12, MUTED, false);
         LinearLayout.LayoutParams n = new LinearLayout.LayoutParams(-1, -2);
         n.topMargin = dp(8);
@@ -1935,12 +1959,21 @@ public final class ManagerActivity extends Activity {
                 : "Ativo (automático)";
     }
 
-    private String bridgeState() {
-        if (Build.VERSION.SDK_INT >= 28) {
+    private boolean isGuardServiceEnabled() {
+        if (Build.VERSION.SDK_INT < 28) return false;
+        try {
             String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             int master = Settings.Secure.getInt(getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, 0);
-            boolean active = master == 1 && enabled != null && enabled.toLowerCase(Locale.US).contains("tv.dumbtv.home/tv.dumbtv.home.guard");
-            return active ? "Guard habilitado" : "Guard não habilitado";
+            return master == 1 && enabled != null
+                    && enabled.toLowerCase(Locale.US).contains("tv.dumbtv.home/tv.dumbtv.home.guard");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private String bridgeState() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return isGuardServiceEnabled() ? "Guard habilitado" : "Guard não habilitado";
         }
         // Fire OS 6 (API 25-27): o mecanismo é o Keeper, que depende de Usage Access.
         try {
@@ -1951,17 +1984,7 @@ public final class ManagerActivity extends Activity {
     }
 
     private String homeAccelerationState() {
-        try {
-            String raw = Settings.Global.getString(getContentResolver(), "alarm_manager_constants");
-            if (raw == null || raw.trim().isEmpty()) return "Não foi possível confirmar";
-            for (String part : raw.split(",")) {
-                String[] pair = part.trim().split("=", 2);
-                if (pair.length == 2 && "min_futurity".equals(pair[0].trim())) {
-                    return "min_futurity=" + pair[1].trim();
-                }
-            }
-            return "Padrão do sistema (não ajustado)";
-        } catch (Throwable ignored) { return "Não exposto pelo Fire OS"; }
+        return AlarmTuning.describe(this);
     }
 
     private String homeLatencySummary() {
@@ -2006,12 +2029,15 @@ public final class ManagerActivity extends Activity {
     }
 
     private boolean isBlackCoverEnabled() {
-        return getSharedPreferences("home_performance", MODE_PRIVATE).getBoolean("black_cover_enabled", false);
+        // v2 usa uma chave nova: instalações antigas passam a ter a cobertura instantânea
+        // obrigatória por padrão, em vez de herdarem o antigo "sem tela preta".
+        return getSharedPreferences("home_performance", MODE_PRIVATE)
+                .getBoolean("instant_cover_v2", true);
     }
 
     private void setBlackCoverEnabled(boolean enabled) {
         getSharedPreferences("home_performance", MODE_PRIVATE).edit()
-                .putBoolean("black_cover_enabled", enabled)
+                .putBoolean("instant_cover_v2", enabled)
                 .apply();
     }
 

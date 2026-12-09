@@ -9,8 +9,8 @@ Este repositório é o **gerador** do APK. O app Projectivy Launcher **não** é
 O APK gerado contém um único aplicativo com quatro mecanismos e cinco telas:
 
 ### Mecanismos HOME
-- **Guard** (API 28+ / Fire OS 7 e 8): serviço de acessibilidade que redireciona o botão HOME para o Projectivy, com cobertura escura opcional e medição real da latência HOME → janela do Projectivy.
-- **Keeper** (API 25–27 / Fire OS 6): fallback com UsageStats + AlarmManager; em API 26/27 inicia como serviço em primeiro plano com NotificationChannel. Requer Usage Access.
+- **Guard** (API 28+ / Fire OS 7 e 8): filtro HOME por acessibilidade com dois caminhos. Quando o firmware entrega `KEYCODE_HOME`, a tecla é consumida e o Projectivy abre antes da Amazon. Quando o Fire OS consome a tecla antes do app, o Guard reage ao primeiro evento da janela Amazon, cobre a tela e abre o Projectivy sem o antigo retry fixo de 1 segundo. No Fire OS 8 o lançamento é direto; no Fire OS 7 usa alarme do sistema e pode aplicar `min_futurity=0` quando `WRITE_SECURE_SETTINGS` é concedida uma vez via ADB.
+- **Keeper** (API 25–27 / Fire OS 6): fallback com UsageStats + AlarmManager; em API 26/27 inicia como serviço em primeiro plano com NotificationChannel. Requer Usage Access. A consulta foi reduzida para 150 ms e o debounce para 500 ms.
 - **RamGuardian**: limpeza automática de RAM, ativada por padrão, event-driven e com cooldown — só age sob pressão real e com Usage Access concedido, preservando Projectivy, o último app usado, apps recentes (3/10/30 min configuráveis), apps protegidos pelo usuário, sistema/Amazon, VPNs, teclados e serviços de acessibilidade. Sem Usage Access, permanece habilitada, mas aguarda a permissão para não arriscar apps recentes.
 - **BootReceiver**: reinicia o Keeper após o boot e após atualização do Bridge (somente API < 28).
 
@@ -20,7 +20,7 @@ O APK gerado contém um único aplicativo com quatro mecanismos e cinco telas:
 | **Início** | Atalho para o Projectivy, RAM ao vivo (atualiza a cada 3 s), estado do Bridge, latência HOME → Projectivy, versão instalada. |
 | **Desempenho** | RAM/pressão, PSS/heap/CPU do Bridge, estado térmico, quadros lentos (FrameMetrics), gráfico de tendência de RAM, latência/média HOME ao vivo, teste prático de 20 s, análise e limpeza de processos (individual e em lote, com confirmação). |
 | **Atualizações** | Consulta a release oficial no GitHub, compara com a versão instalada, baixa o APK com progresso, valida tamanho, SHA-256 (quando publicado) e pacote, e abre o instalador. |
-| **Configurações** | Acessibilidade/Uso de Apps em todas as APIs, limpeza automática, transição HOME, tempo de preservação, lista de apps protegidos. |
+| **Configurações** | Acessibilidade/Uso de Apps em todas as APIs, limpeza automática, cobertura instantânea, estado e otimização do alarme HOME, tempo de preservação, lista de apps protegidos. |
 | **Registros** | Histórico local das ações (limpeza, atualizações, testes), com confirmação para limpar. |
 
 ## Matriz de compatibilidade
@@ -37,20 +37,31 @@ O acesso a Uso de Apps é solicitado em todas as APIs suportadas. No API 25–27
 
 ## Limites de segurança
 
+- O APK comum não pode substituir o launcher protegido da Amazon nem conceder a própria permissão de Acessibilidade. Em firmwares que consomem HOME antes de qualquer app, o primeiro sinal observável é a janela Amazon; a cobertura escura é ativada nesse instante e sai quando o Projectivy aparece, com timeout de segurança para não travar a tela se o launcher falhar. Por isso, “zero milissegundos” e “zero frame da Amazon” não podem ser prometidos em todo Fire Stick sem root/privilégio de sistema. O caminho por tecla elimina a Amazon quando o firmware entrega `KEYCODE_HOME`; o Fire OS 8 usa lançamento direto; o Fire OS 7 fica instantâneo com `min_futurity=0`.
 - Nada de `force-stop`, `System.gc()`, limpeza de cache global, root ou gravação em `/system`.
 - A limpeza automática vem ativada por padrão, tem cooldown, limite de apps por ciclo e janela de preservação; apps protegidos pelo usuário e usados recentemente nunca entram nela. Sem Usage Access a limpeza aguarda a permissão, em vez de executar sem a proteção de uso recente.
 - O launcher Amazon, System UI, Bluetooth, configurações, OTA, Projectivy, VPNs, IMEs e serviços de acessibilidade são denylist fixa.
 - A atualização do Projectivy só aceita URL da release oficial do repositório `spocky/miproja1`, conferindo SHA-256 (quando publicado), nome do pacote e versão antes de abrir o instalador.
 
+## Otimização opcional do Fire OS 7
+
+O Fire OS 7 pode impor `min_futurity` ao alarme que escapa do atraso de 5 segundos após HOME. Para removê-lo sem root, conceda uma única permissão de desenvolvimento ao Bridge:
+
+```bat
+adb shell pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS
+```
+
+Depois abra o Bridge e use **Configurações → Otimizar alarme HOME**. A opção existe somente no API 28/Fire OS 7. O Guard preserva os demais parâmetros do alarme, grava o valor original, restaura quando o serviço é desligado e atualiza a política de retries em tempo real quando a permissão é concedida. Ao conectar em APIs diferentes da 28, também restaura imediatamente eventuais ajustes globais órfãos de versões anteriores. Sem essa concessão, o app continua funcionando e mantém a cobertura escura, mas a latência do alarme depende do firmware. No Fire OS 8/API 29+ o Bridge usa lançamento direto e não altera `alarm_manager_constants`.
+
 ## Como gerar o APK (Windows)
 
-Requisitos: Windows 10/11, internet direta, ~500 MB livres e a chave original `projectivy-bridge.keystore` (alias `projectivybridge`).
+Requisitos: Windows 10/11, internet direta, ~500 MB livres e a chave original `projectivy-bridge.keystore` (alias `projectivybridge`). A senha da chave pode ser informada por `PB_KEYSTORE_PASS`, por um arquivo local `projectivy-bridge.pass` criado pelo próprio usuário (não incluído neste repositório), ou pelo prompt seguro do gerador. Não publique nem compartilhe arquivos de senha ou keystore.
 
 ```bat
 GERAR-APK.bat
 ```
 
-O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`, aplica o patch do Guard, injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider, compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída em `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
+O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`, instala os templates do Guard/AlarmTuning/HomeLaunchPolicy, injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider, executa os testes determinísticos do HOME, compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída em `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
 
 > O gerador **não** procura, conecta ou modifica nenhuma Fire TV.
 
@@ -58,19 +69,25 @@ O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Andr
 
 ```
 GERAR-APK.bat / GERAR-APK.ps1   Gerador do APK (Windows)
+src/Guard.java                  Guard HOME imediato (tecla + janela + cobertura)
+src/HomeLaunchPolicy.java       Política testável de lançamento/retry HOME
+src/AlarmTuning.java            Ajuste seguro de min_futurity no Fire OS 7
+src/AlarmConfig.java            Parser puro dos parâmetros do alarme
 src/ManagerActivity.java        Tela do gerenciador (5 abas)
 src/RamGuardian.java            Guardião de RAM compartilhado
+res/xml/guard.xml               Configuração de acessibilidade/filtragem HOME
 res/drawable/                   Ícone, banner e ícones de menu (vetoriais)
+tests/                          Testes determinísticos do HOME e do alarme
 SAIDA/                          APK gerado + hash SHA-256
 LEIA-ME.txt                     Manual completo do pacote
 CHANGELOG-*.txt                 Histórico de versões
-VALIDACAO-ESTATICA.txt          Resultado da verificação estática
+VALIDACAO-ESTATICA.txt          Resultado da verificação
 LICENSE-DumbTV.txt              Licença MIT do DumbTV (base adaptada)
 ```
 
 ## Versão atual
 
-**2.7.1** · versionCode **24** · versionName `1.20-ProjectivyBridge-2.7.1` (ver `CHANGELOG-2.7.1.txt`).
+**2.8.2** · versionCode **27** · versionName `1.22-ProjectivyBridge-2.8.2` (ver `CHANGELOG-2.8.2.txt`).
 
 ## Créditos e licença
 

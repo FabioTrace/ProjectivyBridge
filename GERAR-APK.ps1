@@ -263,199 +263,39 @@ try {
     if ($versionText -notmatch '(?m)^VERSION=1\.13\s*$') { Fail 'A versão-fonte não é a 1.13 esperada; não vou aplicar um patch a código diferente.' }
     Write-Host "Fonte validada: $repo" -ForegroundColor Green
 
-    Say 'Adaptando o Guard do dumbtv (fonte local)'
+    Say 'Instalando o Guard imediato do Projectivy Bridge'
     $guardFile = Join-Path $repo 'launcher\src\tv\dumbtv\home\Guard.java'
+    foreach ($templateName in @('Guard.java','AlarmTuning.java','AlarmConfig.java','HomeLaunchPolicy.java')) {
+        $template = Join-Path $Base ('src\' + $templateName)
+        if (-not (Test-Path -LiteralPath $template)) { Fail "Fonte HOME obrigatória ausente: $template" }
+        Copy-Item -LiteralPath $template -Destination (Join-Path (Split-Path $guardFile -Parent) $templateName) -Force
+    }
     $guardSource = Get-Content -LiteralPath $guardFile -Raw
-
-    # O Guard original também acorda um filtro DNS que não faz parte desta adaptação.
-    # Retiramos essa chamada e o alarme periódico associado, mantendo apenas a função HOME.
-    $filterCall = '        Filter.watch(this);'
-    if (-not $guardSource.Contains($filterCall)) { Fail 'Não encontrei a chamada Filter.watch esperada no Guard.' }
-    $guardSource = $guardSource.Replace($filterCall, '        // Projectivy Bridge: somente redirecionamento HOME; sem watchdog DNS.')
-
-    $oldConstant = 'private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";'
-    if (-not $guardSource.Contains($oldConstant)) { Fail 'Não encontrei o ponto de inserção do pacote Projectivy no Guard.' }
-    $guardSource = $guardSource.Replace($oldConstant, $oldConstant + "`r`n    private static final String PROJECTIVY = `"com.spocky.projengmenu`";`r`n    private static final String PERF_PREFS = `"home_performance`";")
-
-    $oldCover = 'private static final long COVER_MAX_MS = 1500;'
-    if (-not $guardSource.Contains($oldCover)) { Fail 'Não encontrei o tempo de cobertura esperado no Guard.' }
-    $guardSource = $guardSource.Replace($oldCover, 'private static final long COVER_MAX_MS = 1200;')
-
-    $coverFieldPattern = 'private View cover;'
-    if (-not $guardSource.Contains($coverFieldPattern)) { Fail 'Não encontrei o campo cover no Guard.' }
-    $guardSource = $guardSource.Replace($coverFieldPattern, "private View cover;`r`n    private WindowManager.LayoutParams coverParams;`r`n    private boolean isBlackCoverEnabled() { return getSharedPreferences(PERF_PREFS, MODE_PRIVATE).getBoolean(`"black_cover_enabled`", false); }")
-
-    $overlayPattern = 'WindowManager\.LayoutParams lp = new WindowManager\.LayoutParams\(\s*WindowManager\.LayoutParams\.MATCH_PARENT, WindowManager\.LayoutParams\.MATCH_PARENT,\s*WindowManager\.LayoutParams\.TYPE_ACCESSIBILITY_OVERLAY,\s*WindowManager\.LayoutParams\.FLAG_NOT_FOCUSABLE\s*\|\s*WindowManager\.LayoutParams\.FLAG_NOT_TOUCHABLE\s*\|\s*WindowManager\.LayoutParams\.FLAG_LAYOUT_IN_SCREEN,\s*PixelFormat\.OPAQUE\);\s*lp\.windowAnimations = 0;\s*\(\(WindowManager\) getSystemService\(WINDOW_SERVICE\)\)\.addView\(view, lp\);\s*cover = view;'
-    $overlayReplacement = @'
-boolean blackCover = isBlackCoverEnabled();
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                blackCover ? WindowManager.LayoutParams.MATCH_PARENT : 1,
-                blackCover ? WindowManager.LayoutParams.MATCH_PARENT : 1,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
-        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-        lp.windowAnimations = 0;
-        ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(view, lp);
-        coverParams = lp;
-        cover = view;
-'@
-    if ([regex]::Matches($guardSource,$overlayPattern).Count -ne 1) { Fail 'Não encontrei os parâmetros da janela overlay no Guard.' }
-    $guardSource = [regex]::Replace($guardSource,$overlayPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $overlayReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $launchPattern = 'Intent i = new Intent\(Intent\.ACTION_MAIN\)\.addCategory\(Intent\.CATEGORY_HOME\)\s+\.setClass\(c, Home\.class\)\s+\.addFlags\(Intent\.FLAG_ACTIVITY_NEW_TASK \| Intent\.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED\);'
-    $launchReplacement = @'
-Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-                .setClassName("com.spocky.projengmenu", "com.spocky.projengmenu.ui.home.MainActivity")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-                        | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-'@
-    $launchMatches = [regex]::Matches($guardSource,$launchPattern)
-    if ($launchMatches.Count -ne 1) { Fail "Esperava encontrar exatamente um destino Home.class; encontrei $($launchMatches.Count)." }
-    $guardSource = [regex]::Replace($guardSource,$launchPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $launchReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $eventPattern = 'if \(!AMAZON\.contentEquals\(pkg\)\) \{\s*if \("com\.android\.systemui"\.contentEquals\(pkg\) \|\| "android"\.contentEquals\(pkg\)\) return;'
-    $eventReplacement = @'
-if (!AMAZON.contentEquals(pkg)) {
-            if (PROJECTIVY.contentEquals(pkg)) {
-                recordProjectivyArrival();
-                cancelRetry();
-                onAmazonHome = false;
-                paused = false;
-                arrived(this);
-                uncover();
-                RamGuardian.scheduleAfterHome(this);
-                log("Projectivy is visible; cover removed");
-                return;
-            }
-            if ("com.android.systemui".contentEquals(pkg) || "android".contentEquals(pkg)) return;
-'@
-    $eventMatches = [regex]::Matches($guardSource,$eventPattern)
-    if ($eventMatches.Count -ne 1) { Fail "Esperava encontrar exatamente um ponto de interceptação da janela; encontrei $($eventMatches.Count)." }
-    $guardSource = [regex]::Replace($guardSource,$eventPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $eventReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $pendingClearPattern = '(?m)(^\s*boolean own = getPackageName\(\)\.contentEquals\(pkg\);\r?\n)(^\s*if \(own && !OwnWindow\.showsWhatIsInFront\(cls, View\.class\.getName\(\),\r?\n\s*Home\.class\.getName\(\), Home\.inFront\)\) return;\r?\n)(^\s*cancelRetry\(\);)'
-    $pendingClearMatches = [regex]::Matches($guardSource,$pendingClearPattern)
-    if ($pendingClearMatches.Count -ne 1) { Fail "Não encontrei exatamente um ponto para limpar a medição HOME cancelada; encontrei $($pendingClearMatches.Count)." }
-    $guardSource = [regex]::Replace($guardSource,$pendingClearPattern,[System.Text.RegularExpressions.MatchEvaluator]{
-        param($m)
-        $m.Groups[1].Value + $m.Groups[2].Value + '            clearPendingHomeTiming();' + "`r`n" + $m.Groups[3].Value
-    },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    # Marca o instante em que o redirecionamento HOME é enfileirado e mede até o evento
-    # de janela do Projectivy. Isso fornece latência real, sem estimativa artificial.
-    $homePattern = 'private static void home\(Context c, long delayMs\) \{\s*AlarmManager alarms = \(AlarmManager\) c\.getSystemService\(Context\.ALARM_SERVICE\);\s*alarms\.setExact\(AlarmManager\.ELAPSED_REALTIME_WAKEUP, SystemClock\.elapsedRealtime\(\) \+ delayMs,\s*launch\(c\)\);\s*\}'
-    $homeReplacement = @'
-private static void home(Context c, long delayMs) {
-        long now = SystemClock.elapsedRealtime();
-        long launchAt = now + Math.max(0L, delayMs);
-        android.content.SharedPreferences prefs = c.getSharedPreferences(PERF_PREFS, Context.MODE_PRIVATE);
-        long pending = prefs.getLong("pending_elapsed", 0L);
-        if (pending <= 0L || now < pending || now - pending > 15000L) {
-            prefs.edit().putLong("pending_elapsed", launchAt)
-                    .putLong("pending_wall", System.currentTimeMillis()).apply();
-        }
-        AlarmManager alarms = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, launchAt, launch(c));
+    foreach ($requiredGuardToken in @('KEYCODE_HOME','projectivyAvailable()','tryDirectLaunch()','scheduleAlarmLaunch()','HomeLaunchPolicy','AlarmTuning.engage(this)','AlarmTuning.release(this)','instant_cover_v2','recordProjectivyArrival()','RamGuardian.scheduleAfterHome(this)','RamGuardian.recordForegroundApp','RamGuardian.onSystemTrimMemory','FLAG_ACTIVITY_NO_ANIMATION','uncover();')) {
+        if (-not $guardSource.Contains($requiredGuardToken)) { Fail "Guard imediato incompleto; token ausente: $requiredGuardToken" }
     }
-'@
-    $homeMatches = [regex]::Matches($guardSource,$homePattern)
-    if ($homeMatches.Count -ne 1) { Fail "Esperava encontrar o método home(Context,long) para medir o tempo; encontrei $($homeMatches.Count)." }
-    $guardSource = [regex]::Replace($guardSource,$homePattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $homeReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $timingAnchor = '    /** Drops a queued launch, so it cannot pull the user back after they opened an app. */'
-    $timingMethods = @'
-    private void startHomeTiming() {
-        android.content.SharedPreferences prefs = getSharedPreferences(PERF_PREFS, MODE_PRIVATE);
-        long now = SystemClock.elapsedRealtime();
-        long pending = prefs.getLong("pending_elapsed", 0L);
-        if (pending <= 0L || now < pending || now - pending > 15000L) {
-            prefs.edit().putLong("pending_elapsed", now)
-                    .putLong("pending_wall", System.currentTimeMillis()).apply();
-        }
+    if ($guardSource -notmatch '(?s)if\s*\(Build\.VERSION\.SDK_INT\s*==\s*28\)\s*\{\s*AlarmTuning\.engage\(this\);\s*\}\s*else\s*\{[^}]*AlarmTuning\.release\(this\);') {
+        Fail 'O Guard precisa restaurar ajustes globais órfãos em APIs diferentes da 28 ao conectar.'
     }
+    if ($guardSource.Contains('Filter.watch(this)') -or $guardSource.Contains('HomeRetry')) { Fail 'O Guard ainda contém dependências removidas do caminho HOME antigo.' }
 
-    private void recordProjectivyArrival() {
-        android.content.SharedPreferences prefs = getSharedPreferences(PERF_PREFS, MODE_PRIVATE);
-        long started = prefs.getLong("pending_elapsed", 0L);
-        long now = SystemClock.elapsedRealtime();
-        if (started > 0L && now >= started && now - started <= 15000L) {
-            long duration = now - started;
-            int samples = prefs.getInt("samples", 0);
-            long average = prefs.getLong("average_ms", duration);
-            long nextAverage = samples <= 0 ? duration : Math.round(((double) average * samples + duration) / (samples + 1));
-            prefs.edit().putLong("last_ms", duration).putLong("last_wall_ms", System.currentTimeMillis())
-                    .putLong("average_ms", nextAverage).putInt("samples", samples + 1)
-                    .remove("pending_elapsed").remove("pending_wall").apply();
-        } else {
-            clearPendingHomeTiming();
-        }
+    # A política HOME e o parser do alarme são testados sem Android, dispositivo ou sleeps.
+    Say 'Validando a política HOME e o parser do alarme'
+    $homeTestDir = Join-Path $Work 'home-tests'
+    if (Test-Path $homeTestDir) { Remove-Item -LiteralPath $homeTestDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $homeTestDir | Out-Null
+    $policySources = @(
+        (Join-Path $Base 'src\HomeLaunchPolicy.java'),
+        (Join-Path $Base 'src\AlarmConfig.java'),
+        (Join-Path $Base 'tests\HomeLaunchPolicyTest.java'),
+        (Join-Path $Base 'tests\AlarmConfigTest.java')
+    )
+    foreach ($policySource in $policySources) {
+        if (-not (Test-Path -LiteralPath $policySource)) { Fail "Teste HOME obrigatório ausente: $policySource" }
     }
-
-    private void clearPendingHomeTiming() {
-        getSharedPreferences(PERF_PREFS, MODE_PRIVATE).edit()
-                .remove("pending_elapsed").remove("pending_wall").apply();
-    }
-
-'@
-    if (-not $guardSource.Contains($timingAnchor)) { Fail 'Não encontrei o ponto de inserção da medição HOME -> Projectivy.' }
-    $guardSource = $guardSource.Replace($timingAnchor, $timingMethods + $timingAnchor)
-
-    $guardSource = $guardSource.Replace('log("bringing dumbtv home up");', 'log("opening Projectivy");')
-    $coverLogicPattern = 'if \(cover == null\) \{\s*home\(this\);\s*return;\s*\}\s*boolean shown = cover\.getVisibility\(\) == View\.VISIBLE;\s*cover\(\);'
-    $coverLogicReplacement = @'
-if (cover == null) {
-            home(this);
-            return;
-        }
-        boolean blackCover = isBlackCoverEnabled();
-        if (!blackCover && Build.VERSION.SDK_INT < 29) {
-            home(this);
-            return;
-        }
-        boolean shown = cover.getVisibility() == View.VISIBLE;
-        cover();
-'@
-    if ([regex]::Matches($guardSource,$coverLogicPattern).Count -ne 1) { Fail 'Não encontrei a lógica de cobertura em launchWhenCovered().' }
-    $guardSource = [regex]::Replace($guardSource,$coverLogicPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $coverLogicReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $coverMethodPattern = 'private void cover\(\) \{\s*if \(cover == null\) return;\s*cover\.setBackgroundColor\(Config\.get\(this\)\.background\(\)\);\s*cover\.setVisibility\(View\.VISIBLE\);\s*handler\.removeCallbacks\(uncover\);\s*handler\.postDelayed\(uncover, COVER_MAX_MS\);\s*\}'
-    $coverMethodReplacement = @'
-private void cover() {
-        if (cover == null) return;
-        boolean blackCover = isBlackCoverEnabled();
-        int targetSize = blackCover ? WindowManager.LayoutParams.MATCH_PARENT : 1;
-        if (coverParams != null && (coverParams.width != targetSize || coverParams.height != targetSize)) {
-            coverParams.width = targetSize;
-            coverParams.height = targetSize;
-            try { ((WindowManager) getSystemService(WINDOW_SERVICE)).updateViewLayout(cover, coverParams); }
-            catch (Throwable ignored) {}
-        }
-        cover.setBackgroundColor(blackCover ? Config.get(this).background() : 0x00000000);
-        cover.setVisibility(View.VISIBLE);
-        handler.removeCallbacks(uncover);
-        handler.postDelayed(uncover, COVER_MAX_MS);
-    }
-'@
-    if ([regex]::Matches($guardSource,$coverMethodPattern).Count -ne 1) { Fail 'Não encontrei o método cover() no Guard.' }
-    $guardSource = [regex]::Replace($guardSource,$coverMethodPattern,[System.Text.RegularExpressions.MatchEvaluator]{ param($m) $coverMethodReplacement.TrimEnd("`r","`n") },[System.Text.RegularExpressions.RegexOptions]::None)
-
-    $launchTimingPattern = '(?m)(private void launchWhenCovered\(\) \{\s*)log\("opening Projectivy"\);'
-    if ([regex]::Matches($guardSource,$launchTimingPattern).Count -ne 1) { Fail 'Não encontrei o ponto exato para iniciar a medição do redirecionamento HOME.' }
-    $guardSource = [regex]::Replace($guardSource,$launchTimingPattern,'$1startHomeTiming();' + "`r`n        " + 'log("opening Projectivy");',1)
-    $guardSource = $guardSource.Replace('if (!own) arrived(this);', 'if (!own) { arrived(this); RamGuardian.recordForegroundApp(this, pkg.toString()); }')
-    $interruptPattern = '(?m)@Override\s+public void onInterrupt\(\) \{\}'
-    if ([regex]::Matches($guardSource,$interruptPattern).Count -ne 1) { Fail 'Não encontrei onInterrupt() no Guard para conectar onTrimMemory.' }
-    $guardSource = [regex]::Replace($guardSource,$interruptPattern,"@Override`r`n    public void onTrimMemory(int level) {`r`n        super.onTrimMemory(level);`r`n        RamGuardian.onSystemTrimMemory(this, level);`r`n    }`r`n`r`n    @Override`r`n    public void onInterrupt() {}",1)
-    $guardSource = $guardSource.Replace('Log.i("dumbtv",', 'Log.i("ProjectivyBridge",')
-    foreach ($requiredGuardToken in @('PERF_PREFS','startHomeTiming();','recordProjectivyArrival();','clearPendingHomeTiming();','RamGuardian.scheduleAfterHome(this);','RamGuardian.recordForegroundApp','RamGuardian.onSystemTrimMemory','isBlackCoverEnabled','PixelFormat.TRANSLUCENT','FLAG_ACTIVITY_NO_ANIMATION','uncover();')) {
-        if (-not $guardSource.Contains($requiredGuardToken)) { Fail "Medição de desempenho HOME / Guardião incompleto; token ausente: $requiredGuardToken" }
-    }
-    [IO.File]::WriteAllText($guardFile,$guardSource,[System.Text.UTF8Encoding]::new($false))
-
+    Run-Exe $javac (@('--release','8','-Xlint:-options','-encoding','UTF-8','-d',$homeTestDir) + $policySources)
+    Run-Exe $java @('-cp',$homeTestDir,'tv.dumbtv.home.HomeLaunchPolicyTest')
+    Run-Exe $java @('-cp',$homeTestDir,'tv.dumbtv.home.AlarmConfigTest')
 
     # Fire OS 6 (API 25-27): Guard de acessibilidade não é aceito em alguns firmwares.
     # Nesses sistemas, Keeper usa UsageStats + PendingIntent/AlarmManager para abrir o Projectivy.
@@ -484,11 +324,13 @@ import android.util.Log;
 public final class Keeper extends Service {
     private static final String AMAZON = "com.amazon.tv.launcher";
     private static final String AMAZON_HOME = "com.amazon.tv.launcher.ui.HomeActivity_vNext";
+    private static final String AMAZON_HOME_LEGACY = "com.amazon.tv.launcher.ui.HomeActivity";
+    private static final String FIRE_HOME_STARTER = "com.amazon.firehomestarter";
     private static final String PROJECTIVY = "com.spocky.projengmenu";
     private static final String PROJECTIVY_ACTIVITY = "com.spocky.projengmenu.ui.home.MainActivity";
     private static final String NOTIFICATION_CHANNEL_ID = "projectivy_bridge_keeper";
-    private static final long POLL_MS = 250L;
-    private static final long DEBOUNCE_MS = 1600L;
+    private static final long POLL_MS = 150L;
+    private static final long DEBOUNCE_MS = 500L;
     private HandlerThread thread;
     private Handler worker;
     private UsageStatsManager usage;
@@ -598,7 +440,8 @@ public final class Keeper extends Service {
             }
         }
         topClass = cls;
-        if (!AMAZON.equals(top)) {
+        boolean amazonPackage = AMAZON.equals(top) || FIRE_HOME_STARTER.equals(top);
+        if (!amazonPackage) {
             paused = false;
             if (top != null) {
                 if (PROJECTIVY.equals(top)) RamGuardian.scheduleAfterHome(this);
@@ -606,7 +449,17 @@ public final class Keeper extends Service {
             }
             return;
         }
-        if (!paused && AMAZON_HOME.equals(topClass)) launchIfNeeded();
+        if (!paused && isAmazonHome(top, topClass)) launchIfNeeded();
+    }
+
+    private static boolean isAmazonHome(String pkg, String cls) {
+        if (cls == null) return false;
+        if (AMAZON_HOME.equals(cls) || AMAZON_HOME_LEGACY.equals(cls)) return true;
+        if (FIRE_HOME_STARTER.equals(pkg)) {
+            String lower = cls.toLowerCase(java.util.Locale.US);
+            return lower.contains("homestarter") || lower.contains("homeactivity");
+        }
+        return false;
     }
 
     private void launchIfNeeded() {
@@ -760,6 +613,14 @@ public final class ApkProvider extends ContentProvider {
     if ($strings -match '(?<!\\)''(?![^<]*>)') { Fail 'Encontrado apóstrofo não escapado em strings.xml; o aapt2 rejeitaria o recurso.' }
     [IO.File]::WriteAllText($stringsFile,$strings,[System.Text.UTF8Encoding]::new($false))
 
+    # Habilita o caminho HOME por tecla quando o firmware entrega KEYCODE_HOME. O Fire OS
+    # normalmente consome a tecla antes; o fallback por janela continua sendo o caminho principal.
+    $guardXmlSource = Join-Path $Base 'res\xml\guard.xml'
+    if (-not (Test-Path -LiteralPath $guardXmlSource)) { Fail "Configuração do Guard ausente: $guardXmlSource" }
+    $guardXmlTargetDir = Join-Path $launcher 'res\xml'
+    New-Item -ItemType Directory -Force -Path $guardXmlTargetDir | Out-Null
+    Copy-Item -LiteralPath $guardXmlSource -Destination (Join-Path $guardXmlTargetDir 'guard.xml') -Force
+
     # O Bridge não deve exibir um segundo launcher no carrossel de aplicativos.
     # Mantemos a classe Home no APK porque o Guard referencia alguns membros estáticos,
     # mas removemos seus filtros HOME/LEANBACK e a deixamos não exportada.
@@ -845,7 +706,7 @@ public final class ApkProvider extends ContentProvider {
         $fgPermission.SetAttribute('name',$androidNs,'android.permission.FOREGROUND_SERVICE')
         [void]$manifestXml.DocumentElement.InsertBefore($fgPermission,$applicationNode)
     }
-    foreach ($permissionName in @('android.permission.INTERNET','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.KILL_BACKGROUND_PROCESSES')) {
+    foreach ($permissionName in @('android.permission.INTERNET','android.permission.REQUEST_INSTALL_PACKAGES','android.permission.KILL_BACKGROUND_PROCESSES','android.permission.WRITE_SECURE_SETTINGS')) {
         $existingPermission = $manifestXml.SelectSingleNode("/manifest/uses-permission[@android:name='$permissionName']",$nsMgr)
         if (-not $existingPermission) {
             $newPermission = $manifestXml.CreateElement('uses-permission')
@@ -860,6 +721,9 @@ public final class ApkProvider extends ContentProvider {
     if (-not $manifestXml.SelectSingleNode('/manifest/application/provider[@android:name=".ApkProvider"]',$nsMgr)) { Fail 'ApkProvider não foi registrado; o instalador do Projectivy não funcionaria.' }
     if ($applicationNode.GetAttribute('icon','http://schemas.android.com/apk/res/android') -ne '@drawable/projectivy_bridge_icon' -or $applicationNode.GetAttribute('banner','http://schemas.android.com/apk/res/android') -ne '@drawable/projectivy_bridge_banner') { Fail 'Ícone ou banner do gerenciador não foi configurado.' }
     if (-not $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.KILL_BACKGROUND_PROCESSES"]',$nsMgr)) { Fail 'Permissão necessária à limpeza seletiva ausente.' }
+    if (-not $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.WRITE_SECURE_SETTINGS"]',$nsMgr)) { Fail 'Permissão WRITE_SECURE_SETTINGS ausente; a otimização do alarme HOME não ficaria disponível.' }
+    $guardXmlFinal = Get-Content -LiteralPath (Join-Path $launcher 'res\xml\guard.xml') -Raw
+    if ($guardXmlFinal -notmatch 'canRequestFilterKeyEvents="true"' -or $guardXmlFinal -notmatch 'flagRequestFilterKeyEvents') { Fail 'O Guard não habilita o caminho HOME por tecla.' }
     $usagePermissionFinal = $manifestXml.SelectSingleNode('/manifest/uses-permission[@android:name="android.permission.PACKAGE_USAGE_STATS"]',$nsMgr)
     if (-not $usagePermissionFinal -or $usagePermissionFinal.HasAttribute('maxSdkVersion',$androidNs)) { Fail 'PACKAGE_USAGE_STATS precisa permanecer disponível em API 25, 28 e 30.' }
     if ($keeperSource -notmatch 'NotificationChannel' -or $keeperSource -notmatch 'startForegroundService' -or $keeperSource -notmatch 'NOTIFICATION_CHANNEL_ID') { Fail 'Keeper não contém o canal/arranque foreground necessário para API 26/27.' }
@@ -875,8 +739,8 @@ public final class ApkProvider extends ContentProvider {
     $unsignedApk = Join-Path $Work 'unsigned.apk'
     $alignedApk = Join-Path $Work 'aligned.apk'
     $finalApk = Join-Path $buildDir 'ProjectivyBridge.apk'
-    $versionCode = 24
-    $versionName = '1.20-ProjectivyBridge-2.7.1'
+    $versionCode = 27
+    $versionName = '1.22-ProjectivyBridge-2.8.2'
     Run-Exe $aapt2 @('compile','--dir',(Join-Path $launcher 'res'),'-o',$resZip)
     Run-Exe $aapt2 @('link','-I',$androidJar,'--manifest',(Join-Path $launcher 'AndroidManifest.xml'),$resZip,'--min-sdk-version','25','--target-sdk-version','28','--version-code',[string]$versionCode,'--version-name',$versionName,'--java',$genDir,'-o',$unsignedApk)
 
@@ -917,6 +781,12 @@ public final class ApkProvider extends ContentProvider {
     $previousKeyPassword = [Environment]::GetEnvironmentVariable('PB_KEYSTORE_PASS','Process')
     $secureKeyPassword = $null
     $keyPassword = $env:PB_KEYSTORE_PASS
+    # Conveniência local: permite gerar o APK sem digitar a senha toda vez.
+    # O arquivo é opcional, fica fora do controle de versão e não deve ser compartilhado.
+    $localPasswordFile = Join-Path $Base 'projectivy-bridge.pass'
+    if ([string]::IsNullOrWhiteSpace($keyPassword) -and (Test-Path -LiteralPath $localPasswordFile -PathType Leaf)) {
+        $keyPassword = (Get-Content -LiteralPath $localPasswordFile -Raw).Trim()
+    }
     if ([string]::IsNullOrWhiteSpace($keyPassword)) {
         $secureKeyPassword = Read-Host 'Digite a senha da chave projectivybridge' -AsSecureString
         if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
@@ -925,6 +795,11 @@ public final class ApkProvider extends ContentProvider {
         $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKeyPassword)
         try { $keyPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
+        $env:PB_KEYSTORE_PASS = $keyPassword
+    }
+    # Depois de resolver a senha (arquivo local, ambiente ou prompt), exporta para os
+    # executáveis Java. Sem isso, -storepass:env falha mesmo com o arquivo .pass presente.
+    if (-not [string]::IsNullOrWhiteSpace($keyPassword)) {
         $env:PB_KEYSTORE_PASS = $keyPassword
     }
     $legacyCandidates = @(
@@ -967,7 +842,7 @@ public final class ApkProvider extends ContentProvider {
         if (-not $expectedSignerMatch.Success) { Fail 'Certificado de referência inválido.' }
         $expectedSigner = $expectedSignerMatch.Groups[1].Value.ToLowerInvariant()
         if ($actualSigner -ne $expectedSigner) {
-            Fail "O certificado do APK não corresponde ao Projectivy Bridge 2.7.0. Esperado: $expectedSigner; encontrado: $actualSigner. Não instale esta atualização."
+            Fail "O certificado do APK não corresponde à referência de assinatura do Projectivy Bridge. Esperado: $expectedSigner; encontrado: $actualSigner. Não instale esta atualização."
         }
         $verifyOutput | ForEach-Object { Write-Host $_ }
     } finally {

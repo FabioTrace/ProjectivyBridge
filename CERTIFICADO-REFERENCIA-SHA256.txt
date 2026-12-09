@@ -1,4 +1,4 @@
 Projectivy Bridge – certificado de assinatura de referência
 Fonte: SAIDA/ProjectivyBridge.apk incluído no pacote 2.7.0 enviado para revisão.
 SHA-256 do certificado: 097ff1faa0de5d0e204e7ae9012d7d5f6508e53f891a7fa6eecbe4a5727df3ab
-O gerador 2.7.1 exige que o novo APK mantenha este certificado. A referência comprova continuidade em relação ao APK 2.7.0 fornecido; a comparação direta com o APK instalado da versão Bridge v6 ainda depende de extrair/verificar o APK dessa instalação.
+O gerador atual exige que o novo APK mantenha este certificado. A referência comprova continuidade em relação ao APK 2.7.0 fornecido; a comparação direta com o APK instalado da versão Bridge v6 ainda depende de extrair/verificar o APK dessa instalação.

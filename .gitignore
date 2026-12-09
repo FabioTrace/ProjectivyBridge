@@ -1,0 +1,13 @@
+# Segredos locais (nunca versionar)
+projectivy-bridge.pass
+*.keystore
+*.jks
+*.p12
+*.pfx
+
+# Build e dependências
+ProjectivyBridge-work/
+ProjectivyBridge-Dependencias/
+DEPENDENCIAS/
+SAIDA/*
+!SAIDA/.keep

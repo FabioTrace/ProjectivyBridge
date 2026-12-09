@@ -1,0 +1,18 @@
+PROJECTIVY BRIDGE 2.8.2 — 9 de dezembro de 2026
+
+CORREÇÕES
+- Ao conectar, o Guard só aplica a otimização do AlarmManager na API 28. Em qualquer outra API, restaura imediatamente um valor global órfão que possa ter sido deixado pela 2.8.0.
+- Mantém a atualização em tempo real da política de retries introduzida na revisão 2.8.1, sem reiniciar o serviço de acessibilidade nem descartar a solicitação HOME atual.
+
+SEGURANÇA E PUBLICAÇÃO
+- O arquivo de senha em texto puro foi removido do pacote distribuído. O gerador continua aceitando PB_KEYSTORE_PASS, um arquivo local criado pelo usuário (não distribuído) ou a solicitação segura no terminal.
+- .gitignore agora cobre arquivos locais de senha e formatos comuns de keystore/chaves.
+
+VERSÃO
+- versionCode 27 / versionName 1.22-ProjectivyBridge-2.8.2. O código foi incrementado para permitir atualização sobre qualquer APK candidato 2.8.1 (versionCode 26).
+- Mantém o pacote tv.dumbtv.home e exige o certificado de assinatura original de referência.
+
+VALIDAÇÃO E LIMITES
+- HomeLaunchPolicyTest e AlarmConfigTest passaram nesta revisão com javac --release 8, -Xlint:all, -Xlint:-options e -Werror.
+- Verificação estática confirma a restauração de ajustes órfãos fora da API 28 e a restrição da otimização à API 28.
+- A compilação Android completa, assinatura com a keystore original e testes físicos em Fire OS 6/7/8 ainda precisam ser executados no Windows e nos aparelhos.
