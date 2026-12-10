@@ -60,268 +60,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $generator = Get-Content 'GERAR-APK.ps1' -Raw
 
-          $nameMatch = [regex]::Match($generator, '(?m)^\s*\$versionName\s*=\s*''([^'']+)''\s*
-      - name: Preparar chave de assinatura
-        shell: powershell
-        env:
-          PROJECTIVY_BRIDGE_KEYSTORE_BASE64: ${{ secrets.PROJECTIVY_BRIDGE_KEYSTORE_BASE64 }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)) {
-            throw 'Segredo PROJECTIVY_BRIDGE_KEYSTORE_BASE64 ausente.'
-          }
-          try {
-            $bytes = [Convert]::FromBase64String($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)
-          } catch {
-            throw 'O segredo da keystore não contém Base64 válido.'
-          }
-          if ($bytes.Length -eq 0) { throw 'A keystore está vazia.' }
-
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          New-Item -ItemType Directory -Path (Split-Path -Parent $keyPath) -Force | Out-Null
-          [System.IO.File]::WriteAllBytes($keyPath, $bytes)
-          [Array]::Clear($bytes, 0, $bytes.Length)
-          Remove-Item Env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64 -ErrorAction SilentlyContinue
-          Write-Host 'Chave de assinatura preparada.'
-
-      - name: Compilar e assinar APK
-        shell: powershell
-        env:
-          PB_KEYSTORE_PASS: ${{ secrets.PB_KEYSTORE_PASS }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PB_KEYSTORE_PASS)) {
-            throw 'Segredo PB_KEYSTORE_PASS ausente.'
-          }
-          & .\GERAR-APK.ps1
-          if (-not $?) { throw 'A compilação falhou.' }
-
-      - name: Conferir APK
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $apk = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\ProjectivyBridge.apk'
-          $hashFile = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\SHA256.txt'
-          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw 'APK não gerado.' }
-          if (-not (Test-Path -LiteralPath $hashFile -PathType Leaf)) { throw 'SHA256.txt não gerado.' }
-
-          $actual = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = (Get-Content -LiteralPath $hashFile -Raw).Trim().ToLowerInvariant()
-          if ($actual -ne $expected) { throw 'O SHA-256 do APK não confere.' }
-          if ((Get-Item -LiteralPath $apk).Length -lt 50000) { throw 'APK inválido: tamanho abaixo do mínimo.' }
-
-          Write-Host "APK validado: $actual"
-
-      - name: Publicar APK em Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          name: ProjectivyBridge ${{ steps.app_version.outputs.version }}
-          body: |
-            Versão: ${{ steps.app_version.outputs.version }}
-            versionCode: ${{ steps.app_version.outputs.version_code }}
-
-            APK compilado e assinado automaticamente pelo GitHub Actions.
-            Commit: ${{ github.sha }}
-          files: |
-            SAIDA/ProjectivyBridge.apk
-            SAIDA/SHA256.txt
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Apagar chave temporária
-        if: always()
-        shell: powershell
-        run: |
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          if (Test-Path -LiteralPath $keyPath) {
-            Remove-Item -LiteralPath $keyPath -Force
-            Write-Host 'Chave temporária removida.'
-          }
-)
+          $nameMatch = [regex]::Match($generator, '(?m)^\s*\$versionName\s*=\s*''([^'']+)''\s*$')
           if (-not $nameMatch.Success) { throw 'Não foi possível identificar versionName no gerador.' }
 
-          $versionMatch = [regex]::Match($nameMatch.Groups[1].Value, 'ProjectivyBridge-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)
-      - name: Preparar chave de assinatura
-        shell: powershell
-        env:
-          PROJECTIVY_BRIDGE_KEYSTORE_BASE64: ${{ secrets.PROJECTIVY_BRIDGE_KEYSTORE_BASE64 }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)) {
-            throw 'Segredo PROJECTIVY_BRIDGE_KEYSTORE_BASE64 ausente.'
-          }
-          try {
-            $bytes = [Convert]::FromBase64String($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)
-          } catch {
-            throw 'O segredo da keystore não contém Base64 válido.'
-          }
-          if ($bytes.Length -eq 0) { throw 'A keystore está vazia.' }
-
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          New-Item -ItemType Directory -Path (Split-Path -Parent $keyPath) -Force | Out-Null
-          [System.IO.File]::WriteAllBytes($keyPath, $bytes)
-          [Array]::Clear($bytes, 0, $bytes.Length)
-          Remove-Item Env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64 -ErrorAction SilentlyContinue
-          Write-Host 'Chave de assinatura preparada.'
-
-      - name: Compilar e assinar APK
-        shell: powershell
-        env:
-          PB_KEYSTORE_PASS: ${{ secrets.PB_KEYSTORE_PASS }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PB_KEYSTORE_PASS)) {
-            throw 'Segredo PB_KEYSTORE_PASS ausente.'
-          }
-          & .\GERAR-APK.ps1
-          if (-not $?) { throw 'A compilação falhou.' }
-
-      - name: Conferir APK
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $apk = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\ProjectivyBridge.apk'
-          $hashFile = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\SHA256.txt'
-          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw 'APK não gerado.' }
-          if (-not (Test-Path -LiteralPath $hashFile -PathType Leaf)) { throw 'SHA256.txt não gerado.' }
-
-          $actual = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = (Get-Content -LiteralPath $hashFile -Raw).Trim().ToLowerInvariant()
-          if ($actual -ne $expected) { throw 'O SHA-256 do APK não confere.' }
-          if ((Get-Item -LiteralPath $apk).Length -lt 50000) { throw 'APK inválido: tamanho abaixo do mínimo.' }
-
-          Write-Host "APK validado: $actual"
-
-      - name: Publicar APK em Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: pb-build-${{ github.run_number }}-${{ github.run_attempt }}
-          target_commitish: ${{ github.sha }}
-          name: ProjectivyBridge - Build #${{ github.run_number }}
-          body: |
-            APK compilado e assinado automaticamente pelo GitHub Actions.
-
-            Commit: ${{ github.sha }}
-
-            Arquivos: ProjectivyBridge.apk e SHA256.txt.
-          files: |
-            SAIDA/ProjectivyBridge.apk
-            SAIDA/SHA256.txt
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Apagar chave temporária
-        if: always()
-        shell: powershell
-        run: |
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          if (Test-Path -LiteralPath $keyPath) {
-            Remove-Item -LiteralPath $keyPath -Force
-            Write-Host 'Chave temporária removida.'
-          }
-)
+          $versionMatch = [regex]::Match($nameMatch.Groups[1].Value, 'ProjectivyBridge-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$')
           if (-not $versionMatch.Success) { throw "versionName não termina com uma versão válida: $($nameMatch.Groups[1].Value)" }
 
-          $codeMatch = [regex]::Match($generator, '(?m)^\s*\$versionCode\s*=\s*(\d+)\s*
-      - name: Preparar chave de assinatura
-        shell: powershell
-        env:
-          PROJECTIVY_BRIDGE_KEYSTORE_BASE64: ${{ secrets.PROJECTIVY_BRIDGE_KEYSTORE_BASE64 }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)) {
-            throw 'Segredo PROJECTIVY_BRIDGE_KEYSTORE_BASE64 ausente.'
-          }
-          try {
-            $bytes = [Convert]::FromBase64String($env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64)
-          } catch {
-            throw 'O segredo da keystore não contém Base64 válido.'
-          }
-          if ($bytes.Length -eq 0) { throw 'A keystore está vazia.' }
-
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          New-Item -ItemType Directory -Path (Split-Path -Parent $keyPath) -Force | Out-Null
-          [System.IO.File]::WriteAllBytes($keyPath, $bytes)
-          [Array]::Clear($bytes, 0, $bytes.Length)
-          Remove-Item Env:PROJECTIVY_BRIDGE_KEYSTORE_BASE64 -ErrorAction SilentlyContinue
-          Write-Host 'Chave de assinatura preparada.'
-
-      - name: Compilar e assinar APK
-        shell: powershell
-        env:
-          PB_KEYSTORE_PASS: ${{ secrets.PB_KEYSTORE_PASS }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:PB_KEYSTORE_PASS)) {
-            throw 'Segredo PB_KEYSTORE_PASS ausente.'
-          }
-          & .\GERAR-APK.ps1
-          if (-not $?) { throw 'A compilação falhou.' }
-
-      - name: Conferir APK
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $apk = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\ProjectivyBridge.apk'
-          $hashFile = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\SHA256.txt'
-          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw 'APK não gerado.' }
-          if (-not (Test-Path -LiteralPath $hashFile -PathType Leaf)) { throw 'SHA256.txt não gerado.' }
-
-          $actual = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = (Get-Content -LiteralPath $hashFile -Raw).Trim().ToLowerInvariant()
-          if ($actual -ne $expected) { throw 'O SHA-256 do APK não confere.' }
-          if ((Get-Item -LiteralPath $apk).Length -lt 50000) { throw 'APK inválido: tamanho abaixo do mínimo.' }
-
-          Write-Host "APK validado: $actual"
-
-      - name: Publicar APK em Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: pb-build-${{ github.run_number }}-${{ github.run_attempt }}
-          target_commitish: ${{ github.sha }}
-          name: ProjectivyBridge - Build #${{ github.run_number }}
-          body: |
-            APK compilado e assinado automaticamente pelo GitHub Actions.
-
-            Commit: ${{ github.sha }}
-
-            Arquivos: ProjectivyBridge.apk e SHA256.txt.
-          files: |
-            SAIDA/ProjectivyBridge.apk
-            SAIDA/SHA256.txt
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Apagar chave temporária
-        if: always()
-        shell: powershell
-        run: |
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          if (Test-Path -LiteralPath $keyPath) {
-            Remove-Item -LiteralPath $keyPath -Force
-            Write-Host 'Chave temporária removida.'
-          }
-)
+          $codeMatch = [regex]::Match($generator, '(?m)^\s*\$versionCode\s*=\s*(\d+)\s*$')
           if (-not $codeMatch.Success) { throw 'Não foi possível identificar versionCode no gerador.' }
 
           $version = $versionMatch.Groups[1].Value
           $versionCode = $codeMatch.Groups[1].Value
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version_code=$versionCode" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $outputEncoding = New-Object System.Text.UTF8Encoding($false)
+          $outputText = "version=$version" + [Environment]::NewLine + "version_code=$versionCode" + [Environment]::NewLine
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $outputText, $outputEncoding)
           Write-Host "Versão do APK: $version (versionCode $versionCode)"
 
       - name: Preparar chave de assinatura
@@ -378,15 +130,15 @@ jobs:
       - name: Publicar APK em Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: pb-build-${{ github.run_number }}-${{ github.run_attempt }}
+          tag_name: v${{ steps.app_version.outputs.version }}-build.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: ProjectivyBridge - Build #${{ github.run_number }}
+          name: ProjectivyBridge ${{ steps.app_version.outputs.version }}
           body: |
+            Versão: ${{ steps.app_version.outputs.version }}
+            versionCode: ${{ steps.app_version.outputs.version_code }}
+
             APK compilado e assinado automaticamente pelo GitHub Actions.
-
             Commit: ${{ github.sha }}
-
-            Arquivos: ProjectivyBridge.apk e SHA256.txt.
           files: |
             SAIDA/ProjectivyBridge.apk
             SAIDA/SHA256.txt
