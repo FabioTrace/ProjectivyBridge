@@ -16,40 +16,48 @@ $end = if ($start -ge 0) { $source.IndexOf($endMarker, $start, [System.StringCom
 if ($start -ge 0 -and $end -gt $start) {
     $end += $endMarker.Length
     $replacement = @'
+        $licenseAnswers = Join-Path $Work 'android-sdk-license-answers.txt'
         $licenseScript = Join-Path $Work 'accept-android-sdk-licenses.cmd'
+        $licenseLines = (1..100 | ForEach-Object { 'y' }) -join [Environment]::NewLine
+        [System.IO.File]::WriteAllText($licenseAnswers, $licenseLines + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
         $licenseScriptContent = @"
 @echo off
-(for /L %%i in (1,1,60) do @echo y) | call "$sdkManager" "--sdk_root=$Sdk" --licenses
+call "$sdkManager" "--sdk_root=$Sdk" --licenses < "$licenseAnswers"
 exit /b %ERRORLEVEL%
 "@
         [System.IO.File]::WriteAllText($licenseScript, $licenseScriptContent, [System.Text.Encoding]::ASCII)
         $oldPreference = $ErrorActionPreference
         try {
-            # sdkmanager reads license replies from the Java process STDIN.
-            # CMD supplies real stdin; the previous PowerShell pipeline was ignored.
             $ErrorActionPreference = 'Continue'
-            $licenseCommand = '"' + $licenseScript + '"'
-            $licenseOutput = @(& $env:ComSpec /d /c $licenseCommand 2>&1)
+            # Feed answers through CMD's direct stdin redirection to the SDK Manager.
+            $licenseOutput = @(& $env:ComSpec /d /c $licenseScript 2>&1)
             $licenseExit = $LASTEXITCODE
             $licenseOutput | ForEach-Object { Write-Host $_ }
             $licenseText = $licenseOutput -join [Environment]::NewLine
-            if ($licenseExit -ne 0 -or $licenseText -match '(?i)Skipping following packages|licenses? not accepted|Review licenses that have not been accepted') {
-                Fail "Android SDK could not accept/register licenses (exit code $licenseExit)."
+            $licenseDirectory = Join-Path $Sdk 'licenses'
+            $licenseFiles = @()
+            if (Test-Path -LiteralPath $licenseDirectory -PathType Container) {
+                $licenseFiles = @(Get-ChildItem -LiteralPath $licenseDirectory -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 })
             }
+            $licenseRejected = $licenseText -match '(?i)Skipping following packages|licenses? not accepted'
+            if ($licenseExit -ne 0 -or $licenseRejected -or $licenseFiles.Count -eq 0) {
+                Fail "Android SDK license acceptance was not confirmed (exit code $licenseExit; license files: $($licenseFiles.Count))."
+            }
+
             & $sdkManager "--sdk_root=$Sdk" 'platforms;android-25' 'build-tools;34.0.0' 2>&1 | ForEach-Object { Write-Host $_ }
             $installExit = $LASTEXITCODE
             if ($installExit -ne 0) { Fail "Android SDK could not install API 25/Build Tools 34.0.0 (exit code $installExit)." }
         } finally {
             $ErrorActionPreference = $oldPreference
-            Remove-Item -LiteralPath $licenseScript -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $licenseScript,$licenseAnswers -Force -ErrorAction SilentlyContinue
         }
 '@
     $source = $source.Substring(0, $start) + $replacement + $source.Substring($end)
     [System.IO.File]::WriteAllText($generatorPath, $source, [System.Text.UTF8Encoding]::new($true))
-    Write-Host 'Android SDK license stdin fix applied.' -ForegroundColor Green
+    Write-Host 'Android SDK license stdin redirection fix applied.' -ForegroundColor Green
 }
-elseif ($source.Contains('$licenseScript = Join-Path $Work')) {
-    Write-Host 'The generator already contains the Android SDK license stdin fix.' -ForegroundColor Green
+elseif ($source.Contains('$licenseAnswers = Join-Path $Work')) {
+    Write-Host 'The generator already contains the Android SDK license stdin redirection fix.' -ForegroundColor Green
 }
 else {
     throw 'The beta2 SDK license block was not recognized; the generator was not modified.'
