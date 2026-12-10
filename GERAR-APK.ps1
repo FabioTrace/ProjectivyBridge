@@ -225,7 +225,7 @@ try {
             $licenseExit = $LASTEXITCODE
             Remove-Item -LiteralPath $licenseInput -Force -ErrorAction SilentlyContinue
             $licenseText = ($licenseOutput | Out-String)
-            if ($licenseExit -ne 0 -or $licenseText -match '(?i)Skipping following packages|license.*not accepted') {
+            if ($licenseExit -ne 0 -or $licenseText -notmatch '(?i)All SDK package licenses accepted') {
                 $licenseOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
                 Fail "O Android SDK não conseguiu aceitar/registrar as licenças (código $licenseExit)."
             }
