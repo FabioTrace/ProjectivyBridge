@@ -893,7 +893,7 @@ public final class ApkProvider extends ContentProvider {
             $ErrorActionPreference = 'Continue'
             $verifyOutput = & $java '-cp' $apksignerJar 'com.android.apksigner.ApkSignerTool' 'verify' '--verbose' '--print-certs' $finalApk 2>&1
             $verifyExitCode = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $oldPreference }
+        } finally { $ErrorActionPreference = $oldVerifyPreference }
         $verifyText = ($verifyOutput | Out-String)
         if ($verifyExitCode -ne 0) {
             $verifyOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
@@ -943,9 +943,7 @@ public final class ApkProvider extends ContentProvider {
         Write-Host 'Faça backup seguro da keystore antes de fechar esta janela.' -ForegroundColor Yellow
         Write-Host 'Publique o novo certificado e configure os segredos antes de usar o build remoto.'
     }
-    Write-Host "Tamanho: $apkSize bytes"
-    Write-Host "SHA-256: $apkHash"
-    Write-Host 'Perfis incluídos: Fire OS 6/API 25 (Keeper) e Fire OS 7/API 28 + Fire OS 8/API 30 (Guard).'
+
     Write-Host 'Nenhum dispositivo foi procurado, conectado ou alterado durante a geração.' -ForegroundColor Green
 
 } catch {

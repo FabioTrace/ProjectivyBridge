@@ -62,8 +62,8 @@ A identidade de assinatura anterior foi aposentada. Na primeira compilação loc
 ### Pelo GitHub Actions
 
 Depois da primeira compilação local, publique o novo certificado e configure os segredos `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` e `PB_KEYSTORE_PASS`, seguindo [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md).
-2. Abra **Actions → Gerar APK assinado (Windows) → Run workflow**, usando a branch `main`.
-3. Ao concluir, baixe o artefato `ProjectivyBridge-APK`, que contém `ProjectivyBridge.apk` e `SHA256.txt`.
+1. Abra **Actions → Gerar APK assinado (Windows) → Run workflow**, usando a branch `main`.
+2. Ao concluir, baixe o artefato `ProjectivyBridge-APK`, que contém `ProjectivyBridge.apk` e `SHA256.txt`.
 
 O workflow usa a nova keystore cadastrada nos segredos, executa o gerador completo e mantém a conferência do certificado SHA-256. Se os segredos estiverem ausentes, a chave não abrir ou o certificado divergir, o build falha. A chave privada nunca é gravada no Git. O artefato fica disponível por 14 dias; o workflow não publica uma Release automaticamente.
 

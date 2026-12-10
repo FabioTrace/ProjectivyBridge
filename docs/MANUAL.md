@@ -27,7 +27,7 @@ A identidade de assinatura anterior foi aposentada. Na primeira compilação, ge
 
 O arquivo projectivy-bridge.pass é opcional, deve ser criado localmente pelo usuário e não acompanha este ZIP. Ele armazena a senha em texto puro; prefira o prompt seguro ou proteja o computador e o arquivo. Nunca o publique no GitHub.
 
-Para gerar no PC, execute GERAR-APK.bat. Para gerar na nuvem, configure os segredos e siga BUILD-GITHUB.md. O gerador reutiliza os arquivos válidos e baixa automaticamente apenas o que estiver ausente ou inválido para C:\ProjectivyBridge-Dependencias. Os downloads usam HTTPS e o pacote de ferramentas Android é conferido por SHA-256. Não é necessário configurar proxy. O arquivo será criado em:
+Na primeira geração, execute GERAR-APK.ps1 -NovaChave para criar a nova identidade. Depois, para compilar no PC, execute GERAR-APK.bat. Para gerar na nuvem, publique a nova impressão digital e configure os segredos conforme BUILD-GITHUB.md. O gerador reutiliza os arquivos válidos e baixa automaticamente apenas o que estiver ausente ou inválido para C:\ProjectivyBridge-Dependencias. Os downloads usam HTTPS e o pacote de ferramentas Android é conferido por SHA-256. Não é necessário configurar proxy. O arquivo será criado em:
 SAIDA\ProjectivyBridge.apk
 
 A geração requer internet para dependências que ainda não estejam disponíveis. Depois do primeiro download, os arquivos ficam em C:\ProjectivyBridge-Dependencias e são reutilizados. O script não procura, conecta ou modifica Fire TV.
