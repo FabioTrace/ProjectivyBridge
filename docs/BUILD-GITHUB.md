@@ -64,16 +64,17 @@ Os segredos cadastrados são:
 
 Alternativamente, cadastre-os manualmente em **GitHub → Settings → Secrets and variables → Actions**. O primeiro é o conteúdo Base64 da keystore; o segundo é a senha.
 
-## 4. Gerar APK pelo GitHub
+## 4. Compilar e baixar as próximas versões
 
-Depois de publicar o certificado e cadastrar os dois segredos:
+A configuração da assinatura é feita uma única vez. Com os dois segredos já cadastrados, não é preciso executar comandos ou iniciar o workflow manualmente.
 
-1. Abra [Actions](https://github.com/FabioTrace/ProjectivyBridge/actions/workflows/gerar-apk.yml).
-2. Selecione **Gerar APK assinado (Windows)**.
-3. Clique em **Run workflow**, na branch `main`.
-4. Baixe o artefato `ProjectivyBridge-APK`, com `ProjectivyBridge.apk` e `SHA256.txt`.
+Sempre que alterações forem enviadas para a branch `main`:
 
-O workflow não publica uma Release nem instala o APK. Ele só disponibiliza o artefato depois de executar o gerador, verificar a assinatura e comparar o hash.
+1. O GitHub Actions executa o gerador completo no Windows.
+2. O APK é assinado com a mesma keystore e tem a assinatura e o SHA-256 verificados.
+3. O GitHub cria uma Release automaticamente, com `ProjectivyBridge.apk` e `SHA256.txt`.
+
+Baixe a versão mais recente diretamente em [GitHub Releases](https://github.com/FabioTrace/ProjectivyBridge/releases).
 
 ## Regras permanentes
 
