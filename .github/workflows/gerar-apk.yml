@@ -53,7 +53,7 @@ jobs:
           }
 
           # Mantém a identidade de assinatura e os arquivos de controle já definidos no repositório.
-          $preservePaths = @('CERTIFICADO-REFERENCIA-SHA256.txt', 'README.md', '.gitignore')
+          $preservePaths = @('CERTIFICADO-REFERENCIA-SHA256.txt', 'README.md', '.gitignore', 'GERAR-APK-SDKFIX.ps1')
           $preserved = @{}
           foreach ($relativePath in $preservePaths) {
             $path = Join-Path $env:GITHUB_WORKSPACE $relativePath
@@ -82,7 +82,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($file in @('GERAR-APK.ps1', 'SETAR-SEGREDOS-GITHUB.ps1')) {
+          foreach ($file in @('GERAR-APK.ps1', 'GERAR-APK-SDKFIX.ps1', 'SETAR-SEGREDOS-GITHUB.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
@@ -155,7 +155,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:PB_KEYSTORE_PASS)) {
             throw 'Segredo PB_KEYSTORE_PASS ausente.'
           }
-          & .\GERAR-APK.ps1
+          & .\GERAR-APK-SDKFIX.ps1
           if (-not $?) { throw 'A compilação falhou.' }
 
       - name: Conferir APK
