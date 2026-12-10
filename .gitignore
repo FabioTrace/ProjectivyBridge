@@ -11,3 +11,16 @@ ProjectivyBridge-Dependencias/
 DEPENDENCIAS/
 SAIDA/*
 !SAIDA/.keep
+
+# Saídas, caches e temporários locais
+*.apk
+*.log
+*.tmp
+*.part
+*.bak
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+.gradle/
+build/

@@ -1,6 +1,6 @@
 # ProjectivyBridge
 
-Ponte entre o botão **HOME** do Fire TV e o **Projectivy Launcher**: mantém o Fire TV leve com uma limpeza de RAM seletiva e inclui um gerenciador nativo (sem bibliotecas externas) para diagnóstico, desempenho, atualização e registros — tudo empacotado em um único APK gerado no Windows.
+Ponte entre o botão **HOME** do Fire TV e o **Projectivy Launcher**: mantém o Fire TV leve com uma limpeza de RAM seletiva e inclui um gerenciador nativo (sem bibliotecas externas) para diagnóstico, desempenho, atualização e registros — tudo empacotado em um único APK. A geração pode ser feita localmente no Windows ou pelo GitHub Actions em um runner Windows.
 
 Este repositório é o **gerador** do APK. O app Projectivy Launcher **não** é redistribuído aqui: a atualização é baixada diretamente das [releases oficiais](https://github.com/spocky/miproja1/releases).
 
@@ -53,43 +53,54 @@ adb shell pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS
 
 Depois abra o Bridge e use **Configurações → Otimizar alarme HOME**. A opção existe somente no API 28/Fire OS 7. O Guard preserva os demais parâmetros do alarme, grava o valor original, restaura quando o serviço é desligado e atualiza a política de retries em tempo real quando a permissão é concedida. Ao conectar em APIs diferentes da 28, também restaura imediatamente eventuais ajustes globais órfãos de versões anteriores. Sem essa concessão, o app continua funcionando e mantém a cobertura escura, mas a latência do alarme depende do firmware. No Fire OS 8/API 29+ o Bridge usa lançamento direto e não altera `alarm_manager_constants`.
 
-## Como gerar o APK (Windows)
+## Como gerar o APK
 
-Requisitos: Windows 10/11, internet direta, ~500 MB livres e a chave original `projectivy-bridge.keystore` (alias `projectivybridge`). A senha da chave pode ser informada por `PB_KEYSTORE_PASS`, por um arquivo local `projectivy-bridge.pass` criado pelo próprio usuário (não incluído neste repositório), ou pelo prompt seguro do gerador. Não publique nem compartilhe arquivos de senha ou keystore.
+### Pelo GitHub Actions
+
+O repositório pode compilar o APK sem depender do PC local:
+
+1. Configure os segredos `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` e `PB_KEYSTORE_PASS`, seguindo [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md).
+2. Abra **Actions → Gerar APK assinado (Windows) → Run workflow**, usando a branch `main`.
+3. Ao concluir, baixe o artefato `ProjectivyBridge-APK`, que contém `ProjectivyBridge.apk` e `SHA256.txt`.
+
+O workflow usa a keystore original, executa o gerador completo e mantém a conferência do certificado SHA-256. Se os segredos estiverem ausentes, a chave não abrir ou o certificado divergir, o build falha. A chave privada nunca é gravada no Git. O artefato fica disponível por 14 dias; o workflow não publica uma Release automaticamente.
+
+### Localmente no Windows
+
+Requisitos: Windows 10/11, internet direta, aproximadamente 500 MB livres e a chave original `projectivy-bridge.keystore` (alias `projectivybridge`). A senha pode ser informada por `PB_KEYSTORE_PASS`, por um arquivo local `projectivy-bridge.pass` criado pelo usuário (não incluído neste repositório), ou pelo prompt seguro do gerador. Não publique nem compartilhe arquivos de senha ou keystore.
 
 ```bat
 GERAR-APK.bat
 ```
 
-O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`, instala os templates do Guard/AlarmTuning/HomeLaunchPolicy, injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider, executa os testes determinísticos do HOME, compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. Saída em `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
+O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`; instala os templates do Guard/AlarmTuning/HomeLaunchPolicy; injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider; executa os testes determinísticos do HOME; compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. A saída local é `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
 
-> O gerador **não** procura, conecta ou modifica nenhuma Fire TV.
+> O gerador não procura, conecta ou modifica nenhuma Fire TV.
 
 ## Estrutura do repositório
 
 ```
-GERAR-APK.bat / GERAR-APK.ps1   Gerador do APK (Windows)
-src/Guard.java                  Guard HOME imediato (tecla + janela + cobertura)
-src/HomeLaunchPolicy.java       Política testável de lançamento/retry HOME
-src/AlarmTuning.java            Ajuste seguro de min_futurity no Fire OS 7
-src/AlarmConfig.java            Parser puro dos parâmetros do alarme
-src/ManagerActivity.java        Tela do gerenciador (5 abas)
-src/RamGuardian.java            Guardião de RAM compartilhado
-res/xml/guard.xml               Configuração de acessibilidade/filtragem HOME
-res/drawable/                   Ícone, banner e ícones de menu (vetoriais)
-tests/                          Testes determinísticos do HOME e do alarme
-SAIDA/                          APK gerado + hash SHA-256
-LEIA-ME.txt                     Manual completo do pacote
-CHANGELOG-*.txt                 Histórico de versões
-VALIDACAO-ESTATICA.txt          Resultado da verificação
-LICENSE-DumbTV.txt              Licença MIT do DumbTV (base adaptada)
+.github/workflows/gerar-apk.yml  Build assinado no GitHub Actions
+GERAR-APK.bat / GERAR-APK.ps1   Gerador original (Windows)
+src/                            Código Java do Bridge
+res/                            Recursos Android
+tests/                          Testes determinísticos HOME/alarme
+docs/MANUAL.md                  Manual completo
+docs/BUILD-GITHUB.md            Configuração segura do build na nuvem
+docs/changelog/                 Histórico de versões
+docs/VALIDACAO-ESTATICA.md      Registro de validações anteriores
+docs/CREDITOS.md                Créditos e proveniência
+CERTIFICADO-REFERENCIA-SHA256.txt  Impressão digital obrigatória
+LICENSE-DumbTV.txt              Licença MIT da base adaptada
+SAIDA/                          Saída local do APK (ignorada pelo Git)
 ```
 
 ## Versão atual
 
-**2.8.2** · versionCode **27** · versionName `1.22-ProjectivyBridge-2.8.2` (ver `CHANGELOG-2.8.2.txt`).
+**2.8.2** · versionCode **27** · versionName `1.22-ProjectivyBridge-2.8.2` (ver [histórico 2.8.2](docs/changelog/CHANGELOG-2.8.2.txt)).
+
 
 ## Créditos e licença
 
-- O Guard e partes da estrutura Android são adaptados do [DumbTV](https://github.com/humblemuzzu/dumbtv) (humblemuzzu), licença MIT — ver `LICENSE-DumbTV.txt`.
+- O Guard e partes da estrutura Android são adaptados do [DumbTV](https://github.com/humblemuzzu/dumbtv) (humblemuzzu), licença MIT — ver `LICENSE-DumbTV.txt` e [docs/CREDITOS.md](docs/CREDITOS.md).
 - O Projectivy Launcher é de seus autores; este projeto apenas o atualiza a partir das releases oficiais: https://github.com/spocky/miproja1/releases

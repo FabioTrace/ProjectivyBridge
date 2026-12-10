@@ -1,17 +1,19 @@
-PROJECTIVY BRIDGE — GERADOR DE APK 2.8.2
+PROJECTIVY BRIDGE — MANUAL DO GERADOR DE APK 2.8.2
 ========================================
 
-Correções da 2.8.2: ao conectar, o Guard restaura ajustes globais órfãos de versões anteriores em APIs diferentes da 28; preserva a atualização em tempo real dos retries; incrementa o versionCode para 27 e remove a senha em texto puro da distribuição. Veja CHANGELOG-2.8.2.txt. A revisão 2.8.1 restringiu a otimização do alarme à API 28 e corrigiu a troca de retries sem reiniciar o Guard; veja CHANGELOG-2.8.1.txt.
+Correções da 2.8.2: ao conectar, o Guard restaura ajustes globais órfãos de versões anteriores em APIs diferentes da 28; preserva a atualização em tempo real dos retries; incrementa o versionCode para 27 e remove a senha em texto puro da distribuição. Veja changelog/CHANGELOG-2.8.2.txt. A revisão 2.8.1 restringiu a otimização do alarme à API 28 e corrigiu a troca de retries sem reiniciar o Guard; veja changelog/CHANGELOG-2.8.1.txt.
 
-Correções da 2.8.0: HOME imediato com filtro de KEYCODE_HOME quando o firmware entrega a tecla; fallback pela janela Amazon sem o retry fixo de 1 segundo; lançamento direto no Fire OS 8; alarme do sistema no Fire OS 7 com otimização opcional de min_futurity=0; cobertura escura instantânea ativada por padrão; política de rajadas/retries testada; Keeper do Fire OS 6 com polling de 150 ms e debounce de 500 ms. Veja CHANGELOG-2.8.0.txt.
+Correções da 2.8.0: HOME imediato com filtro de KEYCODE_HOME quando o firmware entrega a tecla; fallback pela janela Amazon sem o retry fixo de 1 segundo; lançamento direto no Fire OS 8; alarme do sistema no Fire OS 7 com otimização opcional de min_futurity=0; cobertura escura instantânea ativada por padrão; política de rajadas/retries testada; Keeper do Fire OS 6 com polling de 150 ms e debounce de 500 ms. Veja changelog/CHANGELOG-2.8.0.txt.
 
-Correções da 2.7.1: Keeper usa canal de notificação em API 26/27 e inicia com startForegroundService; o Keeper é iniciado ao retornar do ajuste de Uso de Apps e após os broadcasts de boot/atualização; PACKAGE_USAGE_STATS fica disponível também em API 28/30; a tela Configurações abre Uso de Apps em todas as APIs; a limpeza automática e manual aguarda essa permissão, aborta se a consulta de Uso de Apps falhar e exclui apps usados dentro da janela configurada também na revalidação; a limpeza automática continua ativada por padrão e a preferência existente é preservada; senha da keystore solicitada de forma segura e assinatura comparada com o certificado do APK 2.7.0. Veja CHANGELOG-2.7.1.txt.
+Correções da 2.7.1: Keeper usa canal de notificação em API 26/27 e inicia com startForegroundService; o Keeper é iniciado ao retornar do ajuste de Uso de Apps e após os broadcasts de boot/atualização; PACKAGE_USAGE_STATS fica disponível também em API 28/30; a tela Configurações abre Uso de Apps em todas as APIs; a limpeza automática e manual aguarda essa permissão, aborta se a consulta de Uso de Apps falhar e exclui apps usados dentro da janela configurada também na revalidação; a limpeza automática continua ativada por padrão e a preferência existente é preservada; senha da keystore solicitada de forma segura e assinatura comparada com o certificado do APK 2.7.0. Veja changelog/CHANGELOG-2.7.1.txt.
 
-Correções da 2.7.0: diagnóstico do Keeper corrigido nas APIs 26/27 (mecanismo, Estado do Bridge e latência HOME agora são reportados corretamente fora da API 25); Configurações mostra o status de Uso de Apps; RAM e latência HOME atualizam ao vivo nas telas Início e Desempenho; "Limpar histórico" pede confirmação; o botão Voltar do controle remoto volta para a Início em vez de fechar o app; a lógica de proteção/formatação compartilhada entre o Guardião e o Gerenciador foi unificada em uma única implementação. Veja CHANGELOG-2.7.0.txt.
+Correções da 2.7.0: diagnóstico do Keeper corrigido nas APIs 26/27 (mecanismo, Estado do Bridge e latência HOME agora são reportados corretamente fora da API 25); Configurações mostra o status de Uso de Apps; RAM e latência HOME atualizam ao vivo nas telas Início e Desempenho; "Limpar histórico" pede confirmação; o botão Voltar do controle remoto volta para a Início em vez de fechar o app; a lógica de proteção/formatação compartilhada entre o Guardião e o Gerenciador foi unificada em uma única implementação. Veja changelog/CHANGELOG-2.7.0.txt.
 
-Novidades da 2.6.0: apps protegidos pelo usuário, tempo de preservação configurável (3/10/30 min), comparação entre versão instalada e versão oficial na aba Atualizações, download do Projectivy com progresso, conferência de tamanho e SHA-256. Veja CHANGELOG-2.6.0.txt.
+Novidades da 2.6.0: apps protegidos pelo usuário, tempo de preservação configurável (3/10/30 min), comparação entre versão instalada e versão oficial na aba Atualizações, download do Projectivy com progresso, conferência de tamanho e SHA-256. Veja changelog/CHANGELOG-2.6.0.txt.
 
-ESTE ZIP SERVE APENAS PARA GERAR O APK.
+ESTE REPOSITÓRIO SERVE APENAS PARA GERAR O APK.
+
+Também é possível compilar pelo GitHub Actions, usando a mesma chave de assinatura original guardada nos segredos do repositório. Consulte BUILD-GITHUB.md nesta pasta para configurar a geração na nuvem.
 
 O diagnóstico, a medição de desempenho, a leitura de processos, a limpeza seletiva, as atualizações do Projectivy e os registros são funções do aplicativo instalado na Fire TV. Não existe analisador de desempenho separado para o PC e o gerador não se conecta à televisão.
 
@@ -24,7 +26,7 @@ Requisitos:
 
 O arquivo projectivy-bridge.pass é opcional, deve ser criado localmente pelo usuário e não acompanha este ZIP. Ele armazena a senha em texto puro; prefira o prompt seguro ou proteja o computador e o arquivo. Nunca o publique no GitHub.
 
-Execute GERAR-APK.bat. O gerador reutiliza os arquivos válidos e baixa automaticamente apenas o que estiver ausente ou inválido para C:\ProjectivyBridge-Dependencias. Os downloads usam HTTPS e o pacote de ferramentas Android é conferido por SHA-256. Não é necessário configurar proxy. O arquivo será criado em:
+Para gerar no PC, execute GERAR-APK.bat. Para gerar na nuvem, configure os segredos e siga BUILD-GITHUB.md. O gerador reutiliza os arquivos válidos e baixa automaticamente apenas o que estiver ausente ou inválido para C:\ProjectivyBridge-Dependencias. Os downloads usam HTTPS e o pacote de ferramentas Android é conferido por SHA-256. Não é necessário configurar proxy. O arquivo será criado em:
 SAIDA\ProjectivyBridge.apk
 
 A geração requer internet para dependências que ainda não estejam disponíveis. Depois do primeiro download, os arquivos ficam em C:\ProjectivyBridge-Dependencias e são reutilizados. O script não procura, conecta ou modifica Fire TV.
