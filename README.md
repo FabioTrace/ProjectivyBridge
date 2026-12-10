@@ -69,7 +69,7 @@ O workflow usa a nova keystore cadastrada nos segredos, executa o gerador comple
 
 ### Localmente no Windows
 
-Requisitos: Windows 10/11, internet direta e aproximadamente 500 MB livres. Na primeira compilação, crie a nova chave com `GERAR-APK.ps1 -NovaChave`; o gerador solicita a senha, cria a keystore e fixa a impressão digital do certificado. Guarde cópias seguras da keystore. Não publique nem compartilhe arquivos de senha ou chave.
+Requisitos: Windows 10/11, internet direta e aproximadamente 500 MB livres. Na primeira compilação, crie a nova chave com `GERAR-APK.ps1 -NovaChave`; use uma senha com caracteres ASCII imprimíveis (sem acentos ou emoji). O gerador valida a senha antes de criar a keystore e fixa a impressão digital do certificado. Guarde cópias seguras da keystore. Não publique nem compartilhe arquivos de senha ou chave.
 
 ```powershell
 # Primeira compilação: cria a nova identidade de assinatura
