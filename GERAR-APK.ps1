@@ -792,7 +792,7 @@ public final class ApkProvider extends ContentProvider {
 
     try {
         if ([string]::IsNullOrWhiteSpace($keyPassword)) {
-            $prompt = if ($NovaChave) { 'Defina uma senha NOVA para a chave de assinatura' } else { 'Digite a senha da chave de assinatura' }
+            $prompt = if ($NovaChave) { 'Defina uma senha NOVA para a chave (ASCII, sem acentos)' } else { 'Digite a senha da chave (ASCII, sem acentos)' }
             $secureKeyPassword = Read-Host $prompt -AsSecureString
             if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
                 Fail 'A senha da chave não foi informada.'
@@ -800,6 +800,9 @@ public final class ApkProvider extends ContentProvider {
             $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKeyPassword)
             try { $keyPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
             finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
+        }
+        if ($keyPassword -match '[^\x20-\x7E]') {
+            Fail 'Senha inválida para PKCS12: use somente caracteres ASCII imprimíveis (sem acentos, emoji ou caracteres especiais Unicode). Tente novamente com letras sem acento, números e símbolos comuns.'
         }
         $env:PB_KEYSTORE_PASS = $keyPassword
 
