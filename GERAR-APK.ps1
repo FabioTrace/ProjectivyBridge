@@ -302,6 +302,7 @@ try {
     Run-Exe $javac (@('--release','8','-Xlint:-options','-encoding','UTF-8','-d',$homeTestDir) + $policySources)
     Run-Exe $java @('-cp',$homeTestDir,'tv.dumbtv.home.HomeLaunchPolicyTest')
     Run-Exe $java @('-cp',$homeTestDir,'tv.dumbtv.home.AlarmConfigTest')
+    Write-Host 'Testes HOME/alarme: OK' -ForegroundColor DarkGreen
 
     # Fire OS 6 (API 25-27): Guard de acessibilidade não é aceito em alguns firmwares.
     # Nesses sistemas, Keeper usa UsageStats + PendingIntent/AlarmManager para abrir o Projectivy.
@@ -787,15 +788,12 @@ public final class ApkProvider extends ContentProvider {
     $keyMarker = Join-Path $Tools 'NOVA-CHAVE-INICIALIZADA.txt'
     $previousKeyPassword = [Environment]::GetEnvironmentVariable('PB_KEYSTORE_PASS','Process')
     $secureKeyPassword = $null
-    $keyPassword = $env:PB_KEYSTORE_PASS
-    $localPasswordFile = Join-Path $Base 'projectivy-bridge.pass'
+    $keyPassword = if ($NovaChave) { $null } else { $env:PB_KEYSTORE_PASS }
 
     try {
-        if ([string]::IsNullOrWhiteSpace($keyPassword) -and (Test-Path -LiteralPath $localPasswordFile -PathType Leaf)) {
-            $keyPassword = (Get-Content -LiteralPath $localPasswordFile -Raw).Trim()
-        }
         if ([string]::IsNullOrWhiteSpace($keyPassword)) {
-            $secureKeyPassword = Read-Host 'Defina a senha da nova chave de assinatura' -AsSecureString
+            $prompt = if ($NovaChave) { 'Defina uma senha NOVA para a chave de assinatura' } else { 'Digite a senha da chave de assinatura' }
+            $secureKeyPassword = Read-Host $prompt -AsSecureString
             if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
                 Fail 'A senha da chave não foi informada.'
             }

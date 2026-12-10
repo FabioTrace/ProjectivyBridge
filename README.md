@@ -71,9 +71,13 @@ O workflow usa a nova keystore cadastrada nos segredos, executa o gerador comple
 
 Requisitos: Windows 10/11, internet direta e aproximadamente 500 MB livres. Na primeira compilação, crie a nova chave com `GERAR-APK.ps1 -NovaChave`; o gerador solicita a senha, cria a keystore e fixa a impressão digital do certificado. Guarde cópias seguras da keystore. Não publique nem compartilhe arquivos de senha ou chave.
 
-```bat
-GERAR-APK.bat
-```
+\`\`\`powershell
+# Primeira compilação: cria a nova identidade de assinatura
+.\GERAR-APK.ps1 -NovaChave
+
+# Compilações seguintes: reutiliza a mesma keystore
+.\GERAR-APK.ps1
+\`\`\`
 
 O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`; instala os templates do Guard/AlarmTuning/HomeLaunchPolicy; injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider; executa os testes determinísticos do HOME; compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. A saída local é `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
 
