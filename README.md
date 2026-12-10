@@ -53,33 +53,21 @@ adb shell pm grant tv.dumbtv.home android.permission.WRITE_SECURE_SETTINGS
 
 Depois abra o Bridge e use **Configurações → Otimizar alarme HOME**. A opção existe somente no API 28/Fire OS 7. O Guard preserva os demais parâmetros do alarme, grava o valor original, restaura quando o serviço é desligado e atualiza a política de retries em tempo real quando a permissão é concedida. Ao conectar em APIs diferentes da 28, também restaura imediatamente eventuais ajustes globais órfãos de versões anteriores. Sem essa concessão, o app continua funcionando e mantém a cobertura escura, mas a latência do alarme depende do firmware. No Fire OS 8/API 29+ o Bridge usa lançamento direto e não altera `alarm_manager_constants`.
 
-## Como gerar o APK
+## Como obter o APK
 
-### Primeira configuração de assinatura
+A assinatura já foi configurada. A partir de agora, cada envio de alterações para a branch `main` dispara automaticamente a compilação no GitHub Actions. O APK é assinado com a chave privada guardada nos segredos do repositório e publicado diretamente em **Releases**, junto com `SHA256.txt`.
 
-A identidade de assinatura anterior foi aposentada. Na primeira compilação local, execute `GERAR-APK.ps1 -NovaChave`. O processo cria a nova keystore e atualiza `CERTIFICADO-REFERENCIA-SHA256.txt`. Consulte [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md) e faça backup da chave antes de continuar.
+Para baixar, abra [Releases](https://github.com/FabioTrace/ProjectivyBridge/releases) e baixe `ProjectivyBridge.apk` da versão mais recente. Não é necessário iniciar o workflow manualmente nem baixar artefatos temporários.
 
-### Pelo GitHub Actions
+### Compilação local no Windows
 
-Depois da primeira compilação local, publique o novo certificado e configure os segredos `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` e `PB_KEYSTORE_PASS`, seguindo [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md).
-1. Abra **Actions → Gerar APK assinado (Windows) → Run workflow**, usando a branch `main`.
-2. Ao concluir, baixe o artefato `ProjectivyBridge-APK`, que contém `ProjectivyBridge.apk` e `SHA256.txt`.
-
-O workflow usa a nova keystore cadastrada nos segredos, executa o gerador completo e mantém a conferência do certificado SHA-256. Se os segredos estiverem ausentes, a chave não abrir ou o certificado divergir, o build falha. A chave privada nunca é gravada no Git. O artefato fica disponível por 14 dias; o workflow não publica uma Release automaticamente.
-
-### Localmente no Windows
-
-Requisitos: Windows 10/11, internet direta e aproximadamente 500 MB livres. Na primeira compilação, crie a nova chave com `GERAR-APK.ps1 -NovaChave`; use uma senha com caracteres ASCII imprimíveis (sem acentos ou emoji). O gerador valida a senha antes de criar a keystore e fixa a impressão digital do certificado. Guarde cópias seguras da keystore. Não publique nem compartilhe arquivos de senha ou chave.
+A compilação local continua disponível. Depois da configuração inicial da assinatura, execute:
 
 ```powershell
-# Primeira compilação: cria a nova identidade de assinatura
-.\GERAR-APK.ps1 -NovaChave
-
-# Compilações seguintes: reutiliza a mesma keystore
 .\GERAR-APK.ps1
 ```
 
-O script (`GERAR-APK.ps1`) baixa e valida automaticamente JDK 17 (Temurin), Android SDK (API 25 + Build Tools 34.0.0, conferido por SHA-256) e a fonte DumbTV `launcher-v1.13`; instala os templates do Guard/AlarmTuning/HomeLaunchPolicy; injeta Keeper/BootReceiver/RamGuardian/ManagerActivity/ApkProvider; executa os testes determinísticos do HOME; compila com `javac --release 8`, converte com `d8`, alinha com `zipalign` e assina com `apksigner`. A saída local é `SAIDA/ProjectivyBridge.apk` + `SAIDA/SHA256.txt`.
+A saída é `SAIDA/ProjectivyBridge.apk` e `SAIDA/SHA256.txt`. Não execute novamente `-NovaChave`: todas as versões precisam usar a mesma keystore.
 
 > O gerador não procura, conecta ou modifica nenhuma Fire TV.
 
