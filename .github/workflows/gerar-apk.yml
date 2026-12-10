@@ -141,37 +141,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.app_version.outputs.version }}'
-          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.app_version.outputs.version }}-build.${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          name: ProjectivyBridge ${{ steps.app_version.outputs.version }}
-          body: |
-            Versão: ${{ steps.app_version.outputs.version }}
-            versionCode: ${{ steps.app_version.outputs.version_code }}
-
-            APK compilado e assinado automaticamente pelo GitHub Actions.
-            Commit: ${{ github.sha }}
-          files: |
-            SAIDA/ProjectivyBridge-${{ steps.app_version.outputs.version }}.apk
-            SAIDA/SHA256.txt
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Apagar chave temporária
-        if: always()
-        shell: powershell
-        run: |
-          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-          if (Test-Path -LiteralPath $keyPath) {
-            Remove-Item -LiteralPath $keyPath -Force
-            Write-Host 'Chave temporária removida.'
-          }
-) {
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
             throw "Versão inválida para o nome do arquivo: $version"
           }
           $source = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\ProjectivyBridge.apk'
@@ -194,7 +164,7 @@ jobs:
             APK compilado e assinado automaticamente pelo GitHub Actions.
             Commit: ${{ github.sha }}
           files: |
-            SAIDA/ProjectivyBridge.apk
+            SAIDA/ProjectivyBridge-${{ steps.app_version.outputs.version }}.apk
             SAIDA/SHA256.txt
           draft: false
           prerelease: false
