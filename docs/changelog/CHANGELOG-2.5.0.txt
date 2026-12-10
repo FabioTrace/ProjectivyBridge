@@ -1,7 +1,0 @@
-PROJECTIVY BRIDGE 2.5.0 — 7 de dezembro de 2026
-- Corrigido o erro de apóstrofo não escapado em strings.xml durante a geração do APK (GERAR-APK.ps1) e adicionada validação automática antes do aapt2.
-- Redesenho completo do ícone e do banner Leanback 16:9 (res/drawable/projectivy_bridge_icon.xml e projectivy_bridge_banner.xml) + ícones vetoriais próprios para abas e ações (ic_pb_*).
-- Interface TV aprimorada em ManagerActivity.java: indicador visual claro da aba ativa, medidor gráfico de RAM disponível/usada (RamBarView), atualização automática do status ao retornar das configurações (onResume) e preservação do foco D-pad na aba Atualizações.
-- Limpeza segura de RAM evoluída: leitura de processos em segundo plano movida para thread dedicada (sem travar a UI), suporte a limpeza individual e em lote ("LIBERAR RAM SEGURA"), inclusão de apps de usuário em cache (IMPORTANCE_BACKGROUND+) além dos opcionais Amazon, proteção ativa de launcher/acessibilidade/IME/VPNs/serviços ativos, e suporte seguro no Fire OS 8 (API 29+) com exclusão de apps recentes via UsageStats e medição real de RAM antes/depois.
-- Corrigido o reset de topClass no Keeper (Fire OS 6) quando não há eventos recentes.
-- versionCode 21 / versionName 1.17-ProjectivyBridge-2.5.0; assinatura original Bridge v6 obrigatória.
