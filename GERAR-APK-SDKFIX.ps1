@@ -39,10 +39,11 @@ exit /b %ERRORLEVEL%
             if (Test-Path -LiteralPath $licenseDirectory -PathType Container) {
                 $licenseFiles = @(Get-ChildItem -LiteralPath $licenseDirectory -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 0 })
             }
-            $licenseRejected = $licenseText -match '(?i)Skipping following packages|licenses? not accepted'
-            if ($licenseExit -ne 0 -or $licenseRejected -or $licenseFiles.Count -eq 0) {
-                Fail "Android SDK license acceptance was not confirmed (exit code $licenseExit; license files: $($licenseFiles.Count))."
+            $licenseAccepted = $licenseText -match '(?im)All SDK package licenses accepted'
+            if ($licenseExit -ne 0 -or -not $licenseAccepted -or $licenseFiles.Count -eq 0) {
+                Fail "Android SDK license acceptance was not confirmed (exit code $licenseExit; confirmation: $licenseAccepted; license files: $($licenseFiles.Count))."
             }
+            Write-Host "Licenças Android SDK aceitas e verificadas: $($licenseFiles.Count) arquivos." -ForegroundColor Green
 
             & $sdkManager "--sdk_root=$Sdk" 'platforms;android-25' 'build-tools;34.0.0' 2>&1 | ForEach-Object { Write-Host $_ }
             $installExit = $LASTEXITCODE
