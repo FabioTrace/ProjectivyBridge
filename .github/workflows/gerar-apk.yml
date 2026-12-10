@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/gerar-apk.yml'
       - 'GERAR-APK.ps1'
       - 'CERTIFICADO-REFERENCIA-SHA256.txt'
       - 'LICENSE-DumbTV.txt'
@@ -134,6 +135,51 @@ jobs:
           if ((Get-Item -LiteralPath $apk).Length -lt 50000) { throw 'APK inválido: tamanho abaixo do mínimo.' }
 
           Write-Host "APK validado: $actual"
+
+      - name: Nomear APK com a versão
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.app_version.outputs.version }}'
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.app_version.outputs.version }}-build.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: ProjectivyBridge ${{ steps.app_version.outputs.version }}
+          body: |
+            Versão: ${{ steps.app_version.outputs.version }}
+            versionCode: ${{ steps.app_version.outputs.version_code }}
+
+            APK compilado e assinado automaticamente pelo GitHub Actions.
+            Commit: ${{ github.sha }}
+          files: |
+            SAIDA/ProjectivyBridge-${{ steps.app_version.outputs.version }}.apk
+            SAIDA/SHA256.txt
+          draft: false
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Apagar chave temporária
+        if: always()
+        shell: powershell
+        run: |
+          $keyPath = Join-Path $env:GITHUB_WORKSPACE 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
+          if (Test-Path -LiteralPath $keyPath) {
+            Remove-Item -LiteralPath $keyPath -Force
+            Write-Host 'Chave temporária removida.'
+          }
+) {
+            throw "Versão inválida para o nome do arquivo: $version"
+          }
+          $source = Join-Path $env:GITHUB_WORKSPACE 'SAIDA\ProjectivyBridge.apk'
+          $target = Join-Path $env:GITHUB_WORKSPACE "SAIDA\ProjectivyBridge-$version.apk"
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'APK original não encontrado para renomear.' }
+          Move-Item -LiteralPath $source -Destination $target
+          if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw 'Não foi possível criar o APK com nome versionado.' }
+          Write-Host "APK pronto: ProjectivyBridge-$version.apk"
 
       - name: Publicar APK em Releases
         uses: softprops/action-gh-release@v2
