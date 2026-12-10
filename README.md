@@ -2,7 +2,7 @@
 
 **Pré-lançamento experimental**
 
-Esta substituição atualiza a base do repositório para a beta2. O APK é compilado pelo GitHub Actions em um runner Windows e publicado como **pré-release** somente se a compilação e a assinatura passarem nas verificações.
+Esta base atualiza o projeto para a beta2 e aplica o hotfix HF1 antes da compilação: compatibilidade com android.jar API 25, chamadas a APIs de Android 8/9 por reflexão e correção de dois erros de inicialização Java. O APK é compilado pelo GitHub Actions em um runner Windows e publicado como **pré-release** somente se a compilação e a assinatura passarem nas verificações.
 
 ## O que entrou na beta2
 
@@ -13,14 +13,15 @@ Esta substituição atualiza a base do repositório para a beta2. O APK é compi
 - ACTION_CLOSE_SYSTEM_DIALOGS disponível como sinal configurável; TYPE_WINDOWS_CHANGED permanece opt-in/diagnóstico.
 - Limpeza automática de RAM continua ativada por padrão.
 
-O pacote inclui os changelogs, os testes Java e o relatório de validação estática da beta2.
+O pacote inclui os changelogs, os testes Java e o relatório de validação estática. O workflow aplica automaticamente o patch ProjectivyBridge-3.0.0-beta2-API25-HOTFIX.patch sobre a fonte-base antes de compilar.
 
 ## Gerar localmente no Windows
 
-1. Baixe ProjectivyBridge-3.0.0-beta2-BASE.tar.xz deste repositório e extraia-o para uma pasta.
-2. Use uma keystore cujo certificado corresponda ao SHA-256 indicado no arquivo CERTIFICADO-REFERENCIA-SHA256.txt. O alias esperado é projectivybridge.
-3. Execute GERAR-APK.bat ou .\GERAR-APK.ps1.
-4. O APK e o SHA-256 são gravados na pasta SAIDA.
+1. Baixe ProjectivyBridge-3.0.0-beta2-BASE.tar.xz e o patch ProjectivyBridge-3.0.0-beta2-API25-HOTFIX.patch deste repositório e extraia a fonte para uma pasta.
+2. Na pasta extraída, aplique o patch com: git apply .\ProjectivyBridge-3.0.0-beta2-API25-HOTFIX.patch
+3. Use uma keystore cujo certificado corresponda ao SHA-256 indicado em CERTIFICADO-REFERENCIA-SHA256.txt. O alias esperado é projectivybridge.
+4. Baixe GERAR-APK-SDKFIX.ps1 para a mesma pasta e execute .\GERAR-APK-SDKFIX.ps1.
+5. O APK e o SHA-256 são gravados na pasta SAIDA.
 
 SHA-256 do pacote-fonte publicado:
 
@@ -48,6 +49,6 @@ Depois abra Projectivy Bridge e reinicie o mecanismo HOME. Se o Fire OS negar a 
 
 ## Estado dos testes
 
-Os testes Java puros do parser, do limitador, da política HOME e do alarme foram executados na validação estática da beta2. **A compilação integral no runner GitHub e os testes físicos nesta Fire TV ainda precisam passar.** Os resultados anteriores no AFTSSS/API 28 mostraram que o Fire OS não entrega KEYCODE_HOME ao Guard; o watcher tenta capturar o início da atividade Amazon mais cedo, mas não impede o firmware de iniciá-la. Portanto, esta beta não promete atraso zero nem ausência absoluta de qualquer frame Amazon.
+Os testes Java puros do parser, do limitador, da política HOME e do alarme foram recompilados e passaram após o hotfix HF1. **A compilação integral Android no runner GitHub e os testes físicos nesta Fire TV ainda precisam passar.** Os resultados anteriores no AFTSSS/API 28 mostraram que o Fire OS não entrega KEYCODE_HOME ao Guard; o watcher tenta capturar o início da atividade Amazon mais cedo, mas não impede o firmware de iniciá-la. Portanto, esta beta não promete atraso zero nem ausência absoluta de qualquer frame Amazon.
 
 Preserve o APK anterior e um meio de restauração até validar a compilação, a assinatura e o comportamento no aparelho.
