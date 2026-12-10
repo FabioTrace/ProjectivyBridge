@@ -1,4 +1,6 @@
 Projectivy Bridge - certificado da nova identidade de assinatura
-Status: PENDENTE — gere a nova chave localmente com GERAR-APK.ps1 -NovaChave.
-O gerador preencherá este arquivo com a impressão digital SHA-256 do novo certificado.
-Não execute builds normais nem publique APKs até concluir a criação e a configuração da nova chave.
+Criado localmente em: 2026-12-09 22:25:19 -03:00
+Alias: projectivybridge
+Formato: PKCS12 / RSA 2048 / SHA256withRSA
+SHA-256 do certificado: ff38e3f36cffa3498d47a8b881cb0b6cd725ac832cbcaa5f55dfb6b022d34d68
+Este certificado passa a identificar as próximas versões do ProjectivyBridge. Preserve a keystore original desta nova identidade.
