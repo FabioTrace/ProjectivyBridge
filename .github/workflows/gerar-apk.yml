@@ -71,7 +71,7 @@ jobs:
 
           $version = $versionMatch.Groups[1].Value
           $versionCode = $codeMatch.Groups[1].Value
-          $outputEncoding = New-Object System.Text.UTF8Encoding($false)
+          $outputEncoding = [System.Text.UTF8Encoding]::new($false)
           $outputText = "version=$version" + [Environment]::NewLine + "version_code=$versionCode" + [Environment]::NewLine
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $outputText, $outputEncoding)
           Write-Host "Versão do APK: $version (versionCode $versionCode)"
