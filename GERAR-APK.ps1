@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$DependencyRoot = 'C:\ProjectivyBridge-Dependencias'
+    [string]$DependencyRoot = 'C:\ProjectivyBridge-Dependencias',
+    [switch]$NovaChave
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -13,13 +14,14 @@ function Fail([string]$Message) { throw $Message }
 function Run-Exe([string]$Exe, [string[]]$ArgList) {
     $oldPreference = $ErrorActionPreference
     try {
-        # Alguns executáveis Java escrevem mensagens normais no STDERR. Isso não pode
-        # interromper a execução antes de verificarmos o código de saída real.
         $ErrorActionPreference = 'Continue'
-        & $Exe @ArgList
+        $commandOutput = & $Exe @ArgList 2>&1
         $exitCode = $LASTEXITCODE
     } finally { $ErrorActionPreference = $oldPreference }
-    if ($exitCode -ne 0) { Fail "Falha ao executar: $Exe $($ArgList -join ' ') (código $exitCode)." }
+    if ($exitCode -ne 0) {
+        if ($commandOutput) { $commandOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed } }
+        Fail "Falha ao executar $([IO.Path]::GetFileName($Exe)) (código $exitCode)."
+    }
 }
 function Test-ZipArchive([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return $false }
@@ -43,14 +45,13 @@ function Download-File([string]$Url, [string]$Path, [string]$ExpectedSha256 = ''
         }
     }
     if ($validExisting) {
-        Write-Host "Arquivo já disponível: $Path" -ForegroundColor DarkGreen
         return
     }
     if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Force }
     $part = $Path + '.part'
     if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
-    Write-Host "Baixando: $Url" -ForegroundColor Yellow
+    Write-Host ("Baixando dependência: " + [IO.Path]::GetFileName($Path)) -ForegroundColor DarkGray
     $downloaded = $false
     $downloadErrors = New-Object System.Collections.Generic.List[string]
 
@@ -61,10 +62,13 @@ function Download-File([string]$Url, [string]$Path, [string]$ExpectedSha256 = ''
         $oldPreference = $ErrorActionPreference
         try {
             $ErrorActionPreference = 'Continue'
-            & $curl.Source '--noproxy' '*' '--fail' '--location' '--silent' '--show-error' '--retry' '3' '--retry-delay' '2' '--connect-timeout' '30' '--output' $part $Url 2>&1 | ForEach-Object { Write-Host $_ }
+            $curlOutput = & $curl.Source '--noproxy' '*' '--fail' '--location' '--silent' '--show-error' '--retry' '3' '--retry-delay' '2' '--connect-timeout' '30' '--output' $part $Url 2>&1
             $curlCode = $LASTEXITCODE
             if ($curlCode -eq 0 -and (Test-ZipArchive $part)) { $downloaded = $true }
-            else { $downloadErrors.Add("curl.exe terminou com código $curlCode ou recebeu um ZIP inválido.") }
+            else {
+                $detail = ($curlOutput | Out-String).Trim()
+                $downloadErrors.Add("curl.exe terminou com código $curlCode. $detail")
+            }
         } catch { $downloadErrors.Add($_.Exception.Message) }
         finally { $ErrorActionPreference = $oldPreference }
     }
@@ -92,7 +96,6 @@ function Download-File([string]$Url, [string]$Path, [string]$ExpectedSha256 = ''
         }
     }
     Move-Item -LiteralPath $part -Destination $Path -Force
-    Write-Host "Download validado: $Path" -ForegroundColor Green
 }
 function Test-Jdk17([string]$CandidateJavac, [ref]$JdkHomeRef, [ref]$VersionTextRef) {
     if (-not $CandidateJavac -or $CandidateJavac -notmatch '[\\/]bin[\\/]javac\.exe$') { return $false }
@@ -134,7 +137,6 @@ try {
     }
     $downloadsRoot = Join-Path $depRoot '_downloads'
     New-Item -ItemType Directory -Force -Path $downloadsRoot | Out-Null
-    Write-Host "Pasta de dependências: $depRoot" -ForegroundColor Green
 
     # JDK 17: primeiro reutiliza qualquer JDK válido na pasta. Se não houver, baixa Temurin oficial.
     Say 'Verificando JDK 17'
@@ -162,8 +164,7 @@ try {
     $keytool = Join-Path $jdkHome 'bin\keytool.exe'
     $env:JAVA_HOME = $jdkHome
     $env:Path = (Join-Path $jdkHome 'bin') + ';' + $env:Path
-    Write-Host "JDK validado: $javaVersion" -ForegroundColor Green
-    Write-Host "Local: $jdkHome"
+    Write-Host 'JDK 17: OK' -ForegroundColor DarkGreen
 
     # SDK: reutiliza um SDK existente. Se estiver incompleto, instala os componentes oficiais ausentes.
     Say 'Verificando Android SDK e Build Tools'
@@ -213,12 +214,18 @@ try {
         $oldPreference = $ErrorActionPreference
         try {
             $ErrorActionPreference = 'Continue'
-            $yesInput | & $sdkManager "--sdk_root=$Sdk" '--licenses' 2>&1 | ForEach-Object { Write-Host $_ }
+            $licenseOutput = @($yesInput | & $sdkManager "--sdk_root=$Sdk" '--licenses' 2>&1)
             $licenseExit = $LASTEXITCODE
-            if ($licenseExit -ne 0) { Fail "O Android SDK não conseguiu registrar as licenças (código $licenseExit)." }
-            & $sdkManager "--sdk_root=$Sdk" 'platforms;android-25' 'build-tools;34.0.0' 2>&1 | ForEach-Object { Write-Host $_ }
+            if ($licenseExit -ne 0) {
+                $licenseOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
+                Fail "O Android SDK não conseguiu registrar as licenças (código $licenseExit)."
+            }
+            $installOutput = @(& $sdkManager "--sdk_root=$Sdk" 'platforms;android-25' 'build-tools;34.0.0' 2>&1)
             $installExit = $LASTEXITCODE
-            if ($installExit -ne 0) { Fail "O Android SDK não conseguiu instalar API 25/Build Tools 34.0.0 (código $installExit)." }
+            if ($installExit -ne 0) {
+                $installOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
+                Fail "O Android SDK não conseguiu instalar API 25/Build Tools 34.0.0 (código $installExit)."
+            }
         } finally { $ErrorActionPreference = $oldPreference }
     }
     foreach ($required in @($androidJar,$aapt2,$d8Jar,$apksignerJar,$zipalign)) {
@@ -226,8 +233,7 @@ try {
     }
     $env:ANDROID_HOME = $Sdk
     $env:ANDROID_SDK_ROOT = $Sdk
-    Write-Host "Android SDK validado: $Sdk" -ForegroundColor Green
-    Write-Host 'API 25 + Build Tools 34.0.0: OK' -ForegroundColor Green
+    Write-Host 'Android SDK API 25 / Build Tools 34: OK' -ForegroundColor DarkGreen
 
     # Código-fonte: aceita fonte local; se ausente, baixa a tag oficial usada pelo patch.
     Say 'Verificando código-fonte DumbTV v1.13'
@@ -261,7 +267,7 @@ try {
     if (-not $repo -or -not (Test-Path (Join-Path $repo 'launcher\version.env'))) { Fail 'Não encontrei launcher\version.env dentro do código-fonte preparado.' }
     $versionText = Get-Content -LiteralPath (Join-Path $repo 'launcher\version.env') -Raw
     if ($versionText -notmatch '(?m)^VERSION=1\.13\s*$') { Fail 'A versão-fonte não é a 1.13 esperada; não vou aplicar um patch a código diferente.' }
-    Write-Host "Fonte validada: $repo" -ForegroundColor Green
+    Write-Host 'Fonte DumbTV launcher-v1.13: OK' -ForegroundColor DarkGreen
 
     Say 'Instalando o Guard imediato do Projectivy Bridge'
     $guardFile = Join-Path $repo 'launcher\src\tv\dumbtv\home\Guard.java'
@@ -778,73 +784,130 @@ public final class ApkProvider extends ContentProvider {
     Run-Exe $zipalign @('-f','-p','4',$unsignedApk,$alignedApk)
 
     $keystore = Join-Path $Tools 'projectivy-bridge.keystore'
+    $keyMarker = Join-Path $Tools 'NOVA-CHAVE-INICIALIZADA.txt'
     $previousKeyPassword = [Environment]::GetEnvironmentVariable('PB_KEYSTORE_PASS','Process')
     $secureKeyPassword = $null
     $keyPassword = $env:PB_KEYSTORE_PASS
-    # Conveniência local: permite gerar o APK sem digitar a senha toda vez.
-    # O arquivo é opcional, fica fora do controle de versão e não deve ser compartilhado.
     $localPasswordFile = Join-Path $Base 'projectivy-bridge.pass'
-    if ([string]::IsNullOrWhiteSpace($keyPassword) -and (Test-Path -LiteralPath $localPasswordFile -PathType Leaf)) {
-        $keyPassword = (Get-Content -LiteralPath $localPasswordFile -Raw).Trim()
-    }
-    if ([string]::IsNullOrWhiteSpace($keyPassword)) {
-        $secureKeyPassword = Read-Host 'Digite a senha da chave projectivybridge' -AsSecureString
-        if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
-            Fail 'A senha da keystore não foi informada.'
-        }
-        $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKeyPassword)
-        try { $keyPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
-        finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
-        $env:PB_KEYSTORE_PASS = $keyPassword
-    }
-    # Depois de resolver a senha (arquivo local, ambiente ou prompt), exporta para os
-    # executáveis Java. Sem isso, -storepass:env falha mesmo com o arquivo .pass presente.
-    if (-not [string]::IsNullOrWhiteSpace($keyPassword)) {
-        $env:PB_KEYSTORE_PASS = $keyPassword
-    }
-    $legacyCandidates = @(
-        (Join-Path $Work 'projectivy-bridge.keystore'),
-        (Join-Path $depRoot 'projectivy-bridge.keystore'),
-        (Join-Path $depRoot 'chaves\projectivy-bridge.keystore'),
-        (Join-Path $env:USERPROFILE 'Downloads\ProjectivyBridge-Pacote\ProjectivyBridge-work\tools\projectivy-bridge.keystore'),
-        (Join-Path $env:USERPROFILE 'Downloads\ProjectivyBridge-Pacote\ProjectivyBridge-work\projectivy-bridge.keystore')
-    )
-    if (-not (Test-Path $keystore)) {
-        $legacyKey = $legacyCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
-        if ($legacyKey) {
-            Copy-Item -LiteralPath $legacyKey -Destination $keystore -Force
-            Write-Host 'Chave de assinatura localizada e reutilizada.' -ForegroundColor Green
-        }
-    }
-    if (-not (Test-Path $keystore)) {
-        Fail 'A chave de assinatura do Bridge v6 não foi encontrada. Geração cancelada para evitar criar uma assinatura incompatível. Copie projectivy-bridge.keystore para ProjectivyBridge-work\tools ou para a pasta de dependências. NÃO desinstale o Bridge existente.'
-    }
-    # Confirma que a keystore abre e contém o alias esperado antes de assinar.
-    # Usa variáveis de ambiente suportadas pelo keytool/apksigner para não gravar a senha
-    # em argumentos de linha de comando nem mantê-la hardcoded no repositório.
+
     try {
-        Run-Exe $keytool @('-list','-keystore',$keystore,'-alias','projectivybridge','-storepass:env','PB_KEYSTORE_PASS')
+        if ([string]::IsNullOrWhiteSpace($keyPassword) -and (Test-Path -LiteralPath $localPasswordFile -PathType Leaf)) {
+            $keyPassword = (Get-Content -LiteralPath $localPasswordFile -Raw).Trim()
+        }
+        if ([string]::IsNullOrWhiteSpace($keyPassword)) {
+            $secureKeyPassword = Read-Host 'Defina a senha da nova chave de assinatura' -AsSecureString
+            if ($null -eq $secureKeyPassword -or $secureKeyPassword.Length -eq 0) {
+                Fail 'A senha da chave não foi informada.'
+            }
+            $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKeyPassword)
+            try { $keyPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
+            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
+        }
+        $env:PB_KEYSTORE_PASS = $keyPassword
+
+        if ($NovaChave) {
+            if (Test-Path -LiteralPath $keyMarker -PathType Leaf) {
+                Fail 'Uma nova chave já foi criada neste diretório. O gerador não criará outra automaticamente. Use a chave existente ou faça um reset manual consciente.'
+            }
+            if (Test-Path -LiteralPath $keystore -PathType Leaf) {
+                $archiveDir = Join-Path $Work 'old-keys'
+                New-Item -ItemType Directory -Path $archiveDir -Force | Out-Null
+                $archivePath = Join-Path $archiveDir ('projectivy-bridge-previous-' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.keystore')
+                Move-Item -LiteralPath $keystore -Destination $archivePath
+                Write-Host 'Keystore anterior arquivada localmente; não será reutilizada.' -ForegroundColor DarkYellow
+            }
+            New-Item -ItemType Directory -Path $Tools -Force | Out-Null
+            Say 'Criando nova identidade de assinatura'
+            Run-Exe $keytool @(
+                '-genkeypair',
+                '-alias','projectivybridge',
+                '-keyalg','RSA',
+                '-keysize','2048',
+                '-sigalg','SHA256withRSA',
+                '-validity','10000',
+                '-storetype','PKCS12',
+                '-keystore',$keystore,
+                '-dname','CN=ProjectivyBridge, OU=Android, O=ProjectivyBridge, C=BR',
+                '-storepass:env','PB_KEYSTORE_PASS',
+                '-keypass:env','PB_KEYSTORE_PASS'
+            )
+            $markerText = @(
+                'Uma nova identidade de assinatura foi criada.',
+                ('Criada em: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')),
+                'Alias: projectivybridge',
+                'Formato: PKCS12 / RSA 2048 / SHA256withRSA',
+                'Não apague nem substitua esta chave; faça backup seguro.'
+            ) -join [Environment]::NewLine
+            [IO.File]::WriteAllText($keyMarker,$markerText,[Text.UTF8Encoding]::new($false))
+            Write-Host 'Nova keystore criada. A identidade será fixada ao certificado desta compilação.' -ForegroundColor Green
+        } elseif (-not (Test-Path -LiteralPath $keystore -PathType Leaf)) {
+            Fail 'A nova keystore não existe. Na primeira geração, execute: .\GERAR-APK.ps1 -NovaChave'
+        }
+
+        $keyInfo = $null
+        $oldPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $keyInfo = & $keytool '-list' '-v' '-keystore' $keystore '-alias' 'projectivybridge' '-storepass:env' 'PB_KEYSTORE_PASS' 2>&1
+            $keyInfoExit = $LASTEXITCODE
+        } finally { $ErrorActionPreference = $oldPreference }
+        if ($keyInfoExit -ne 0) {
+            $keyInfo | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
+            Fail 'Não foi possível abrir a keystore ou localizar o alias projectivybridge. Confira a senha; a chave não será substituída.'
+        }
+        $keyInfoText = ($keyInfo | Out-String)
+        $keySignerMatch = [regex]::Match($keyInfoText,'(?im)^\s*SHA256:\s*([0-9A-F:]{64,95})\s*$')
+        if (-not $keySignerMatch.Success) { Fail 'O keytool não retornou a impressão digital SHA-256 do certificado da keystore.' }
+        $keystoreSigner = ($keySignerMatch.Groups[1].Value -replace ':','').ToLowerInvariant()
+        if ($keystoreSigner -notmatch '^[0-9a-f]{64}$') { Fail 'A impressão digital da keystore tem formato inválido.' }
+
+        $expectedSignerFile = Join-Path $Base 'CERTIFICADO-REFERENCIA-SHA256.txt'
+        if ($NovaChave) {
+            $referenceText = @(
+                'Projectivy Bridge - certificado da nova identidade de assinatura',
+                ('Criado localmente em: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')),
+                'Alias: projectivybridge',
+                'Formato: PKCS12 / RSA 2048 / SHA256withRSA',
+                ('SHA-256 do certificado: ' + $keystoreSigner),
+                'Este certificado passa a identificar as próximas versões do ProjectivyBridge. Preserve a keystore original desta nova identidade.'
+            ) -join [Environment]::NewLine
+            [IO.File]::WriteAllText($expectedSignerFile,$referenceText,[Text.UTF8Encoding]::new($false))
+        } else {
+            if (-not (Test-Path -LiteralPath $expectedSignerFile -PathType Leaf)) {
+                Fail 'Arquivo de referência do certificado ausente. Execute primeiro GERAR-APK.ps1 -NovaChave.'
+            }
+            $expectedSignerMatch = [regex]::Match((Get-Content -LiteralPath $expectedSignerFile -Raw),'(?im)SHA-256 do certificado:\s*([0-9a-f]{64})')
+            if (-not $expectedSignerMatch.Success) {
+                Fail 'A referência da nova assinatura ainda não foi criada. Execute primeiro GERAR-APK.ps1 -NovaChave.'
+            }
+            $expectedSigner = $expectedSignerMatch.Groups[1].Value.ToLowerInvariant()
+            if ($keystoreSigner -ne $expectedSigner) {
+                Fail "A keystore local não corresponde ao certificado de referência. Esperado: $expectedSigner; encontrado: $keystoreSigner. Não será usado outro arquivo de chave."
+            }
+        }
+
+        Say 'Assinando e verificando o APK'
         Run-Exe $java @('-cp',$apksignerJar,'com.android.apksigner.ApkSignerTool','sign','--ks',$keystore,'--ks-key-alias','projectivybridge','--ks-pass','env:PB_KEYSTORE_PASS','--key-pass','env:PB_KEYSTORE_PASS','--out',$finalApk,$alignedApk)
         $oldVerifyPreference = $ErrorActionPreference
         try {
             $ErrorActionPreference = 'Continue'
             $verifyOutput = & $java '-cp' $apksignerJar 'com.android.apksigner.ApkSignerTool' 'verify' '--verbose' '--print-certs' $finalApk 2>&1
             $verifyExitCode = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $oldVerifyPreference }
+        } finally { $ErrorActionPreference = $oldPreference }
         $verifyText = ($verifyOutput | Out-String)
-        if ($verifyExitCode -ne 0) { Fail 'O apksigner não conseguiu verificar a assinatura do APK.' }
-        $signerMatch = [regex]::Match($verifyText,'(?im)Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})')
-        if (-not $signerMatch.Success) { Fail 'Não foi possível obter a impressão digital SHA-256 do certificado do APK.' }
-        $actualSigner = $signerMatch.Groups[1].Value.ToLowerInvariant()
-        $expectedSignerFile = Join-Path $Base 'CERTIFICADO-REFERENCIA-SHA256.txt'
-        if (-not (Test-Path $expectedSignerFile)) { Fail 'Arquivo de certificado de referência ausente; não é seguro publicar o APK.' }
-        $expectedSignerMatch = [regex]::Match((Get-Content -LiteralPath $expectedSignerFile -Raw),'(?im)SHA-256 do certificado:\s*([0-9a-f]{64})')
-        if (-not $expectedSignerMatch.Success) { Fail 'Certificado de referência inválido.' }
-        $expectedSigner = $expectedSignerMatch.Groups[1].Value.ToLowerInvariant()
-        if ($actualSigner -ne $expectedSigner) {
-            Fail "O certificado do APK não corresponde à referência de assinatura do Projectivy Bridge. Esperado: $expectedSigner; encontrado: $actualSigner. Não instale esta atualização."
+        if ($verifyExitCode -ne 0) {
+            $verifyOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
+            Fail 'O apksigner não conseguiu verificar a assinatura do APK.'
         }
-        $verifyOutput | ForEach-Object { Write-Host $_ }
+        $signerMatch = [regex]::Match($verifyText,'(?im)Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})')
+        if (-not $signerMatch.Success) { Fail 'Não foi possível obter a impressão digital SHA-256 do APK assinado.' }
+        $actualSigner = $signerMatch.Groups[1].Value.ToLowerInvariant()
+        if ($actualSigner -ne $keystoreSigner) {
+            Fail "A assinatura gerada não corresponde à keystore local. Esperado: $keystoreSigner; encontrado: $actualSigner."
+        }
+        if (-not $NovaChave -and $actualSigner -ne $expectedSigner) {
+            Fail 'O certificado do APK não corresponde à referência local. A publicação foi cancelada.'
+        }
     } finally {
         if ([string]::IsNullOrEmpty($previousKeyPassword)) {
             Remove-Item Env:PB_KEYSTORE_PASS -ErrorAction SilentlyContinue
@@ -854,7 +917,8 @@ public final class ApkProvider extends ContentProvider {
         $keyPassword = $null
         if ($null -ne $secureKeyPassword) { $secureKeyPassword.Dispose() }
     }
-    Write-Host "APK criado: $finalApk" -ForegroundColor Green
+
+
 
 
 
@@ -867,7 +931,18 @@ public final class ApkProvider extends ContentProvider {
     Set-Content -LiteralPath (Join-Path $outputDir 'SHA256.txt') -Value $apkHash -Encoding ASCII
     $apkSize = (Get-Item $published).Length
     if ($apkSize -lt 50000) { Fail 'O APK final ficou pequeno demais; publicação cancelada.' }
-    Write-Host "APK: $published" -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'BUILD CONCLUÍDO' -ForegroundColor Green
+    Write-Host "APK: SAIDA\ProjectivyBridge.apk"
+    Write-Host ('Tamanho: ' + [math]::Round($apkSize / 1MB,2) + ' MB')
+    Write-Host "SHA-256 APK: $apkHash"
+    Write-Host "SHA-256 certificado: $actualSigner"
+    Write-Host 'Compatibilidade: Fire OS 6/API 25, Fire OS 7/API 28 e Fire OS 8/API 30.'
+    if ($NovaChave) {
+        Write-Host "Nova chave privada: $keystore" -ForegroundColor Yellow
+        Write-Host 'Faça backup seguro da keystore antes de fechar esta janela.' -ForegroundColor Yellow
+        Write-Host 'Publique o novo certificado e configure os segredos antes de usar o build remoto.'
+    }
     Write-Host "Tamanho: $apkSize bytes"
     Write-Host "SHA-256: $apkHash"
     Write-Host 'Perfis incluídos: Fire OS 6/API 25 (Keeper) e Fire OS 7/API 28 + Fire OS 8/API 30 (Guard).'
