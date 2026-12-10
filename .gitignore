@@ -9,8 +9,7 @@ projectivy-bridge.pass
 ProjectivyBridge-work/
 ProjectivyBridge-Dependencias/
 DEPENDENCIAS/
-SAIDA/*
-!SAIDA/.keep
+SAIDA/
 
 # Saídas, caches e temporários locais
 *.apk
