@@ -1,8 +1,16 @@
-name: Compilar APK e publicar Release
+name: ProjectivyBridge APK
+run-name: Build ProjectivyBridge #${{ github.run_number }}
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'GERAR-APK.ps1'
+      - 'CERTIFICADO-REFERENCIA-SHA256.txt'
+      - 'LICENSE-DumbTV.txt'
+      - 'src/**'
+      - 'res/**'
+      - 'tests/**'
 
 permissions:
   contents: write
@@ -13,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Compilar e publicar APK
+    name: Gerar e publicar APK
     runs-on: windows-latest
     timeout-minutes: 60
 
