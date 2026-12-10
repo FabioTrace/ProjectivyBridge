@@ -70,7 +70,15 @@ jobs:
           }
 
           $privateFiles = @(Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -File -Recurse -Force |
-            Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and $_.Name -match '(?i)\.(keystore|jks|p12|pfx|pass)      - name: Validar projeto e certificado
+            Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' -and (($_.Name -match '(?i)\.(keystore|jks|p12|pfx)$') -or $_.Name.EndsWith('.pass', [StringComparison]::OrdinalIgnoreCase)) })
+          if ($privateFiles.Count -gt 0) {
+            throw ("Arquivo privado encontrado na fonte: " + (($privateFiles | ForEach-Object { $_.Name }) -join ', '))
+          }
+
+          Write-Host "Fonte beta2 extraída. SHA-256: $archiveHash"
+          Write-Host 'Certificado de referência atual do repositório preservado.'
+
+      - name: Validar projeto e certificado
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
