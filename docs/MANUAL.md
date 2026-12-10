@@ -21,8 +21,9 @@ O diagnóstico, a medição de desempenho, a leitura de processos, a limpeza sel
 --------------
 Requisitos:
 - Windows 10/11 com internet direta;
-- espaço livre para baixar JDK 17, ferramentas Android, API 25, Build Tools 34.0.0 e fonte DumbTV v1.13 (aproximadamente 500 MB ou mais, dependendo do cache);
-- chave original projectivy-bridge.keystore, alias projectivybridge; a senha pode ser informada pela variável de ambiente PB_KEYSTORE_PASS, por arquivo local projectivy-bridge.pass criado pelo usuário, ou solicitada de forma segura durante a geração.
+- espaço livre para baixar JDK 17, ferramentas Android, API 25, Build Tools 34.0.0 e fonte DumbTV v1.13 (aproximadamente 500 MB ou mais, dependendo do cache).
+
+A identidade de assinatura anterior foi aposentada. Na primeira compilação, gere a nova chave com `GERAR-APK.ps1 -NovaChave`. O gerador cria a keystore e atualiza `CERTIFICADO-REFERENCIA-SHA256.txt`. Guarde cópias seguras da nova keystore e da senha.
 
 O arquivo projectivy-bridge.pass é opcional, deve ser criado localmente pelo usuário e não acompanha este ZIP. Ele armazena a senha em texto puro; prefira o prompt seguro ou proteja o computador e o arquivo. Nunca o publique no GitHub.
 

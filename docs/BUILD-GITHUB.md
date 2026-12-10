@@ -1,60 +1,85 @@
-# Gerar o APK pelo GitHub Actions
+# Iniciar uma nova identidade de assinatura
 
-O workflow **Gerar APK assinado (Windows)** executa o gerador original em um runner Windows. Ele não usa uma chave de teste: exige a mesma keystore privada do Bridge já instalado e verifica o certificado contra `CERTIFICADO-REFERENCIA-SHA256.txt`.
+A identidade antiga foi aposentada. A partir deste reset, todas as versões futuras devem ser assinadas com a nova keystore criada pelo gerador. Não misture APKs assinados com chaves diferentes.
 
-## 1. Preparar a chave original no Windows
+## 1. Gerar a nova chave no Windows
 
-Localize a keystore que já é usada para gerar atualizações compatíveis. Não crie uma keystore nova. No PowerShell, ajuste a lista se a chave estiver em outro local:
+Abra PowerShell na pasta do repositório e execute:
 
 ```powershell
-$candidatos = @(
-  'C:\ProjectivyBridge-Dependencias\projectivy-bridge.keystore',
-  'C:\ProjectivyBridge-Dependencias\chaves\projectivy-bridge.keystore',
-  (Join-Path $env:USERPROFILE 'Downloads\ProjectivyBridge-Pacote\ProjectivyBridge-work\tools\projectivy-bridge.keystore'),
-  (Join-Path $env:USERPROFILE 'Downloads\ProjectivyBridge-Pacote\ProjectivyBridge-work\projectivy-bridge.keystore')
-)
-$keystore = $candidatos | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-if (-not $keystore) { throw 'Keystore original não encontrada. Não gere outra chave.' }
-[Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore)) | Set-Clipboard
-Write-Host "Keystore preparada para copiar: $keystore"
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\GERAR-APK.ps1 -NovaChave
 ```
 
-O comando coloca o conteúdo codificado em Base64 na área de transferência. Base64 não protege a chave; trate esse conteúdo como segredo e não o envie em conversas, issues ou commits.
+O gerador prepara as dependências, executa os testes e compila o APK. Na etapa de assinatura, ele:
 
-## 2. Cadastrar os segredos no GitHub
+- arquiva uma keystore anterior que esteja no local padrão, sem apagá-la;
+- cria uma keystore PKCS12 com alias `projectivybridge`, RSA 2048 e SHA256withRSA;
+- solicita uma senha segura, sem gravá-la no repositório;
+- atualiza `CERTIFICADO-REFERENCIA-SHA256.txt` com a nova impressão digital;
+- assina e verifica o APK com a nova chave.
 
-No repositório, abra **Settings → Secrets and variables → Actions → New repository secret** e crie:
+A nova chave fica em `ProjectivyBridge-work\tools\projectivy-bridge.keystore`. Faça uma cópia de segurança offline, em local seguro. A senha e a chave são irrecuperáveis pelo gerador se forem perdidas. O script cria um marcador local para impedir que uma segunda execução de `-NovaChave` substitua essa identidade por acidente. Nas próximas compilações, execute apenas `GERAR-APK.ps1`, sem `-NovaChave`.
 
-| Nome do segredo | Valor |
-| --- | --- |
-| `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` | O conteúdo Base64 copiado no passo anterior |
-| `PB_KEYSTORE_PASS` | A senha da keystore original |
+Se a pasta do repositório ainda não existe no PC, faça um clone:
 
-Use a senha correspondente à chave original. O gerador também exige o alias `projectivybridge`. O segredo não é exibido novamente pelo GitHub.
+```powershell
+git clone https://github.com/FabioTrace/ProjectivyBridge.git
+Set-Location .\ProjectivyBridge
+```
 
-## 3. Executar a compilação
+## 2. Publicar a impressão digital no repositório
 
-1. Abra a aba **Actions** do repositório.
+Depois que o primeiro build local concluir, envie apenas o arquivo público do certificado:
+
+```powershell
+git add CERTIFICADO-REFERENCIA-SHA256.txt
+git commit -m "Define nova identidade de assinatura"
+git push origin main
+```
+
+Nunca adicione `ProjectivyBridge-work`, `*.keystore`, `projectivy-bridge.pass` ou qualquer backup de chave ao Git.
+
+## 3. Configurar os segredos de build remoto
+
+Instale o GitHub CLI, se necessário:
+
+```powershell
+winget install --id GitHub.cli -e
+gh auth login
+```
+
+Depois, na pasta do repositório, execute:
+
+```powershell
+.\SETAR-SEGREDOS-GITHUB.ps1
+```
+
+O script lê a keystore local, solicita a senha de forma protegida e envia os dois segredos diretamente ao repositório como GitHub Actions secrets. Ele não escreve Base64, senha ou chave em arquivo nem os exibe na tela.
+
+Os segredos cadastrados são:
+
+- `PROJECTIVY_BRIDGE_KEYSTORE_BASE64`
+- `PB_KEYSTORE_PASS`
+
+Alternativamente, cadastre-os manualmente em **GitHub → Settings → Secrets and variables → Actions**. O primeiro é o conteúdo Base64 da keystore; o segundo é a senha.
+
+## 4. Gerar APK pelo GitHub
+
+Depois de publicar o certificado e cadastrar os dois segredos:
+
+1. Abra [Actions](https://github.com/FabioTrace/ProjectivyBridge/actions/workflows/gerar-apk.yml).
 2. Selecione **Gerar APK assinado (Windows)**.
-3. Clique em **Run workflow** e mantenha a branch `main`.
-4. Aguarde a execução terminar com sucesso.
+3. Clique em **Run workflow**, na branch `main`.
+4. Baixe o artefato `ProjectivyBridge-APK`, com `ProjectivyBridge.apk` e `SHA256.txt`.
 
-O workflow restaura a keystore no diretório temporário de trabalho, executa `GERAR-APK.ps1`, valida novamente o hash do APK e remove o arquivo privado da área de trabalho do runner.
+O workflow não publica uma Release nem instala o APK. Ele só disponibiliza o artefato depois de executar o gerador, verificar a assinatura e comparar o hash.
 
-## 4. Baixar o APK
+## Regras permanentes
 
-Na execução concluída, baixe o artefato **ProjectivyBridge-APK**. O ZIP do artefato contém:
-
-- `ProjectivyBridge.apk` — APK assinado com a chave original;
-- `SHA256.txt` — hash SHA-256 do arquivo APK.
-
-O artefato expira após 14 dias. O workflow não faz commit do APK nem publica uma Release automaticamente.
-
-## Segurança e falhas esperadas
-
-- Não envie a keystore nem a senha ao GitHub como arquivos do repositório; cadastre-as somente em **Actions secrets**.
-- Não use chave de teste, chave debug ou uma chave recém-criada para atualizar a instalação atual.
-- Se o segredo estiver ausente, Base64 inválido, senha incorreta, alias ausente ou certificado diferente, a compilação falha e não publica um APK.
-- O job só roda quando iniciado a partir da branch `main`.
-- O workflow não conecta a Fire TV e não instala o APK. A instalação continua sendo uma ação manual.
-- O código do gerador baixa as dependências de compilação sob demanda no runner Windows. O primeiro build pode levar mais tempo que os seguintes; o repositório não armazena SDKs, JDKs ou fontes de terceiros.
+- A nova keystore passa a ser a identidade oficial deste repositório.
+- Guarde pelo menos duas cópias protegidas da keystore e registre a senha em um gerenciador seguro.
+- Não gere outra chave para cada versão. Isso quebra a atualização sobre instalações já assinadas.
+- A desinstalação do aplicativo antigo permite instalar a primeira versão com o novo certificado; as próximas atualizações devem conservar esta nova chave.
+- A criação da nova chave ocorre no seu computador. O GitHub recebe apenas a keystore codificada nos secrets, necessária para compilar versões futuras.
+- O APK local da primeira compilação e todos os APKs remotos futuros devem apresentar o mesmo SHA-256 do certificado.

@@ -55,15 +55,17 @@ Depois abra o Bridge e use **Configurações → Otimizar alarme HOME**. A opç�
 
 ## Como gerar o APK
 
+### Primeira configuração de assinatura
+
+A identidade de assinatura anterior foi aposentada. Na primeira compilação local, execute `GERAR-APK.ps1 -NovaChave`. O processo cria a nova keystore e atualiza `CERTIFICADO-REFERENCIA-SHA256.txt`. Consulte [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md) e faça backup da chave antes de continuar.
+
 ### Pelo GitHub Actions
 
-O repositório pode compilar o APK sem depender do PC local:
-
-1. Configure os segredos `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` e `PB_KEYSTORE_PASS`, seguindo [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md).
+Depois da primeira compilação local, publique o novo certificado e configure os segredos `PROJECTIVY_BRIDGE_KEYSTORE_BASE64` e `PB_KEYSTORE_PASS`, seguindo [docs/BUILD-GITHUB.md](docs/BUILD-GITHUB.md).
 2. Abra **Actions → Gerar APK assinado (Windows) → Run workflow**, usando a branch `main`.
 3. Ao concluir, baixe o artefato `ProjectivyBridge-APK`, que contém `ProjectivyBridge.apk` e `SHA256.txt`.
 
-O workflow usa a keystore original, executa o gerador completo e mantém a conferência do certificado SHA-256. Se os segredos estiverem ausentes, a chave não abrir ou o certificado divergir, o build falha. A chave privada nunca é gravada no Git. O artefato fica disponível por 14 dias; o workflow não publica uma Release automaticamente.
+O workflow usa a nova keystore cadastrada nos segredos, executa o gerador completo e mantém a conferência do certificado SHA-256. Se os segredos estiverem ausentes, a chave não abrir ou o certificado divergir, o build falha. A chave privada nunca é gravada no Git. O artefato fica disponível por 14 dias; o workflow não publica uma Release automaticamente.
 
 ### Localmente no Windows
 
