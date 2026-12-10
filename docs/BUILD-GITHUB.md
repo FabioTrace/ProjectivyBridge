@@ -15,7 +15,7 @@ O gerador prepara as dependências, executa os testes e compila o APK. Na etapa 
 
 - arquiva uma keystore anterior que esteja no local padrão, sem apagá-la;
 - cria uma keystore PKCS12 com alias `projectivybridge`, RSA 2048 e SHA256withRSA;
-- solicita uma senha segura, sem gravá-la no repositório;
+- solicita uma senha segura, sem gravá-la no repositório; use apenas caracteres ASCII imprimíveis (letras sem acento, números e símbolos comuns), sem acentos, emoji ou caracteres Unicode;
 - atualiza `CERTIFICADO-REFERENCIA-SHA256.txt` com a nova impressão digital;
 - assina e verifica o APK com a nova chave.
 
