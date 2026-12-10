@@ -210,28 +210,38 @@ try {
         $env:ANDROID_HOME = $Sdk
         $env:ANDROID_SDK_ROOT = $Sdk
         Say 'Instalando API 25 e Build Tools 34.0.0'
-        $yesInput = ((1..60 | ForEach-Object { 'y' }) -join "`n") + "`n"
         $oldPreference = $ErrorActionPreference
         $installOutput = @()
+        $licenseInput = Join-Path $Work 'sdkmanager-licenses.txt'
         try {
             $ErrorActionPreference = 'Continue'
-            $licenseOutput = @($yesInput | & $sdkManager "--sdk_root=$Sdk" '--licenses' 2>&1)
+
+            # O sdkmanager.bat pode ignorar stdin vindo do pipeline nativo do PowerShell.
+            # Um arquivo ASCII via redirecionamento do cmd garante que os prompts recebam "y".
+            $yesInput = (('y' + "`r`n") * 120)
+            [IO.File]::WriteAllText($licenseInput,$yesInput,[Text.Encoding]::ASCII)
+            $licenseCommand = '/d /s /c ""{0}" --sdk_root="{1}" --licenses < "{2}""' -f $sdkManager,$Sdk,$licenseInput
+            $licenseOutput = @(& $env:ComSpec $licenseCommand 2>&1)
             $licenseExit = $LASTEXITCODE
-            if ($licenseExit -ne 0) {
+            Remove-Item -LiteralPath $licenseInput -Force -ErrorAction SilentlyContinue
+            $licenseText = ($licenseOutput | Out-String)
+            if ($licenseExit -ne 0 -or $licenseText -match '(?i)Skipping following packages|license.*not accepted') {
                 $licenseOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
-                Fail "O Android SDK não conseguiu registrar as licenças (código $licenseExit)."
+                Fail "O Android SDK não conseguiu aceitar/registrar as licenças (código $licenseExit)."
             }
 
             # API 25 é uma plataforma antiga/obsoleta no repositório Android.
-            # Sem --include_obsolete, algumas versões do sdkmanager terminam com código 0
-            # sem instalar android.jar, causando uma falha tardia e pouco informativa.
+            # --include_obsolete é necessário para disponibilizar esse pacote.
             $installOutput = @(& $sdkManager "--sdk_root=$Sdk" '--include_obsolete' 'platforms;android-25' 'build-tools;34.0.0' 2>&1)
             $installExit = $LASTEXITCODE
             if ($installExit -ne 0) {
                 $installOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
                 Fail "O Android SDK não conseguiu instalar API 25/Build Tools 34.0.0 (código $installExit)."
             }
-        } finally { $ErrorActionPreference = $oldPreference }
+        } finally {
+            Remove-Item -LiteralPath $licenseInput -Force -ErrorAction SilentlyContinue
+            $ErrorActionPreference = $oldPreference
+        }
     }
     $missingComponents = @($androidJar,$aapt2,$d8Jar,$apksignerJar,$zipalign) | Where-Object { -not (Test-Path -LiteralPath $_) }
     if ($missingComponents.Count -gt 0) {
