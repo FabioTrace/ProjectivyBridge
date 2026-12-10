@@ -34,7 +34,7 @@ A geração requer internet para dependências que ainda não estejam disponíve
 
 IMPORTANTE SOBRE A ASSINATURA
 -----------------------------
-O pacote mantém o identificador tv.dumbtv.home e incrementa o versionCode para 27 (versionName 1.22-ProjectivyBridge-2.8.2). A chave original do Bridge v6 é obrigatória; além da validação criptográfica, o gerador compara o certificado com a impressão digital do APK de referência 2.7.0. Se ela não for encontrada ou não abrir com o alias esperado, a geração será interrompida. Não desinstale a Bridge antiga para contornar erro de assinatura.
+O pacote mantém o identificador tv.dumbtv.home e o versionCode 27 (versionName 1.22-ProjectivyBridge-2.8.2). A identidade de assinatura anterior foi aposentada. A primeira compilação deve ser feita com GERAR-APK.ps1 -NovaChave, que cria uma keystore nova e substitui a impressão digital de referência. As versões seguintes exigem exatamente essa nova keystore; não a substitua nem gere outra chave para atualizações.
 
 2. FUNÇÕES QUE FICAM DENTRO DO APK
 ----------------------------------
@@ -86,7 +86,7 @@ Em firmwares que consomem HOME antes de qualquer aplicativo, o primeiro sinal di
 - API 28 / Fire OS 7: Guard para HOME por alarme do sistema; min_futurity=0 quando WRITE_SECURE_SETTINGS é concedida; Usage Access habilitado separadamente para proteger apps recentes e permitir análise/limpeza segura; é a referência principal desta adaptação e o perfil usado no Fire TV Stick 3 AFTSSS / Fire OS 7.7.1.8.
 - API 30 / Fire OS 8: Guard para HOME com lançamento direto; Usage Access necessário para listagem e limpeza individual/em lote; PSS individual indisponível por restrição do Android.
 
-A base 2.8.1 teve compilação local contra Android API 25, conversão D8, alinhamento e verificação de assinatura com chave de teste. Na revisão 2.8.2, os testes puros de HOME/alarme passaram novamente com javac --release 8 e verificação de warnings; também foram conferidas as restrições de API e a restauração de ajustes órfãos. A compilação Android completa e a assinatura final da 2.8.2 ainda precisam ser executadas no Windows com a chave original. O APK de validação com chave de teste não deve ser instalado sobre a versão original. Ainda não houve teste físico em Fire OS 6/7/8; gere e teste o APK final antes de instalar.
+A base 2.8.1 teve compilação local contra Android API 25, conversão D8, alinhamento e verificação de assinatura com chave de teste. Na revisão 2.8.2, os testes puros de HOME/alarme passaram novamente com javac --release 8 e verificação de warnings; também foram conferidas as restrições de API e a restauração de ajustes órfãos. A compilação Android completa e a assinatura inicial com a nova chave devem ser executadas no Windows. O APK de validação com chave de teste não deve ser usado como versão de instalação. Ainda não houve teste físico em Fire OS 6/7/8; gere e teste o APK final antes de instalar.
 
 CRÉDITOS
 --------

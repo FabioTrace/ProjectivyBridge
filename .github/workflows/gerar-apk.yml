@@ -21,7 +21,7 @@ jobs:
       - name: Baixar o repositório
         uses: actions/checkout@v4
 
-      - name: Restaurar keystore original em diretório temporário
+      - name: Restaurar nova keystore em diretório temporário
         shell: powershell
         env:
           PROJECTIVY_BRIDGE_KEYSTORE_BASE64: ${{ secrets.PROJECTIVY_BRIDGE_KEYSTORE_BASE64 }}
@@ -49,7 +49,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ([string]::IsNullOrWhiteSpace($env:PB_KEYSTORE_PASS)) {
-            throw 'Segredo PB_KEYSTORE_PASS ausente. Configure a senha da keystore original em Actions secrets.'
+            throw 'Segredo PB_KEYSTORE_PASS ausente. Configure a senha da nova keystore em Actions secrets.'
           }
           & .\GERAR-APK.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
