@@ -69,7 +69,7 @@ function Replace-ExactlyOne {
     param(
         [Parameter(Mandatory=$true)][string]$Text,
         [Parameter(Mandatory=$true)][string]$Pattern,
-        [Parameter(Mandatory=$true)][string]$Replacement,
+        [Parameter(Mandatory=$true)][AllowEmptyString()][string]$Replacement,
         [Parameter(Mandatory=$true)][string]$Description
     )
     $foundMatches = [regex]::Matches($Text, $Pattern)
