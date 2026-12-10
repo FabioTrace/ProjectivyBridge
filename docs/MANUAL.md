@@ -13,7 +13,7 @@ Novidades da 2.6.0: apps protegidos pelo usuário, tempo de preservação config
 
 ESTE REPOSITÓRIO SERVE APENAS PARA GERAR O APK.
 
-Também é possível compilar pelo GitHub Actions, usando a mesma chave de assinatura original guardada nos segredos do repositório. Consulte BUILD-GITHUB.md nesta pasta para configurar a geração na nuvem.
+Também é possível compilar pelo GitHub Actions, usando a nova chave de assinatura guardada nos segredos do repositório. Consulte BUILD-GITHUB.md nesta pasta para configurar a geração na nuvem.
 
 O diagnóstico, a medição de desempenho, a leitura de processos, a limpeza seletiva, as atualizações do Projectivy e os registros são funções do aplicativo instalado na Fire TV. Não existe analisador de desempenho separado para o PC e o gerador não se conecta à televisão.
 
