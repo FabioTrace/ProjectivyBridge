@@ -72,9 +72,10 @@ Sempre que alterações forem enviadas para a branch `main`:
 
 1. O GitHub Actions executa o gerador completo no Windows.
 2. O APK é assinado com a mesma keystore e tem a assinatura e o SHA-256 verificados.
-3. O GitHub cria uma Release automaticamente, com `ProjectivyBridge.apk` e `SHA256.txt`.
+3. O workflow lê `versionName` e `versionCode` diretamente do gerador.
+4. O GitHub cria uma Release com o nome `ProjectivyBridge <versão>`, anexando `ProjectivyBridge.apk` e `SHA256.txt`.
 
-Baixe a versão mais recente diretamente em [GitHub Releases](https://github.com/FabioTrace/ProjectivyBridge/releases).
+A tag técnica usa `v<versão>-build.<execução>` para permitir mais de uma compilação da mesma versão sem colisão. Baixe a versão mais recente em [GitHub Releases](https://github.com/FabioTrace/ProjectivyBridge/releases).
 
 ## Regras permanentes
 
