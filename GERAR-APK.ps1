@@ -212,6 +212,7 @@ try {
         Say 'Instalando API 25 e Build Tools 34.0.0'
         $yesInput = ((1..60 | ForEach-Object { 'y' }) -join "`n") + "`n"
         $oldPreference = $ErrorActionPreference
+        $installOutput = @()
         try {
             $ErrorActionPreference = 'Continue'
             $licenseOutput = @($yesInput | & $sdkManager "--sdk_root=$Sdk" '--licenses' 2>&1)
@@ -220,7 +221,11 @@ try {
                 $licenseOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
                 Fail "O Android SDK não conseguiu registrar as licenças (código $licenseExit)."
             }
-            $installOutput = @(& $sdkManager "--sdk_root=$Sdk" 'platforms;android-25' 'build-tools;34.0.0' 2>&1)
+
+            # API 25 é uma plataforma antiga/obsoleta no repositório Android.
+            # Sem --include_obsolete, algumas versões do sdkmanager terminam com código 0
+            # sem instalar android.jar, causando uma falha tardia e pouco informativa.
+            $installOutput = @(& $sdkManager "--sdk_root=$Sdk" '--include_obsolete' 'platforms;android-25' 'build-tools;34.0.0' 2>&1)
             $installExit = $LASTEXITCODE
             if ($installExit -ne 0) {
                 $installOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkRed }
@@ -228,8 +233,13 @@ try {
             }
         } finally { $ErrorActionPreference = $oldPreference }
     }
-    foreach ($required in @($androidJar,$aapt2,$d8Jar,$apksignerJar,$zipalign)) {
-        if (-not (Test-Path -LiteralPath $required)) { Fail "Componente Android ausente após instalação: $required" }
+    $missingComponents = @($androidJar,$aapt2,$d8Jar,$apksignerJar,$zipalign) | Where-Object { -not (Test-Path -LiteralPath $_) }
+    if ($missingComponents.Count -gt 0) {
+        if ($installOutput.Count -gt 0) {
+            Write-Host 'Saída do sdkmanager:' -ForegroundColor Yellow
+            $installOutput | ForEach-Object { Write-Host $_ -ForegroundColor DarkYellow }
+        }
+        Fail ("Componentes Android ausentes após a instalação: " + ($missingComponents -join ', '))
     }
     $env:ANDROID_HOME = $Sdk
     $env:ANDROID_SDK_ROOT = $Sdk
