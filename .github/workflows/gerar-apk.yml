@@ -3,8 +3,6 @@ name: Gerar APK assinado (Windows)
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,10 +18,18 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - name: Baixar o repositório
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Clonar o repositório no formato Git SHA-256
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init --object-format=sha256 .
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível inicializar o repositório Git SHA-256.' }
+          git remote add origin https://github.com/FabioTrace/ProjectivyBridge.git
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível configurar o repositório remoto.' }
+          git fetch --depth=1 --no-tags origin refs/heads/main
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível baixar a branch main.' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar os arquivos da branch main.' }
 
       - name: Validar sintaxe PowerShell e ausência de chaves versionadas
         shell: powershell
@@ -69,10 +75,18 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Baixar o repositório
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Clonar o repositório no formato Git SHA-256
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init --object-format=sha256 .
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível inicializar o repositório Git SHA-256.' }
+          git remote add origin https://github.com/FabioTrace/ProjectivyBridge.git
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível configurar o repositório remoto.' }
+          git fetch --depth=1 --no-tags origin refs/heads/main
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível baixar a branch main.' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar os arquivos da branch main.' }
 
       - name: Restaurar nova keystore em diretório temporário
         shell: powershell
