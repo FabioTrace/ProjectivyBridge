@@ -55,9 +55,9 @@ Depois abra o Bridge e use **Configurações → Otimizar alarme HOME**. A opç�
 
 ## Como obter o APK
 
-A assinatura já foi configurada. A partir de agora, cada envio de alterações para a branch `main` dispara automaticamente a compilação no GitHub Actions. O APK é assinado com a chave privada guardada nos segredos do repositório e publicado diretamente em **Releases**, junto com `SHA256.txt`.
+A assinatura já foi configurada. Cada envio de alterações para a branch `main` dispara a compilação automática. O nome da Release é extraído do `versionName` do APK: por exemplo, `ProjectivyBridge 2.8.2`. O `versionCode` também é registrado na descrição. A tag técnica inclui o número da execução para permitir builds repetidos da mesma versão sem colisões.
 
-Para baixar, abra [Releases](https://github.com/FabioTrace/ProjectivyBridge/releases) e baixe `ProjectivyBridge.apk` da versão mais recente. Não é necessário iniciar o workflow manualmente nem baixar artefatos temporários.
+Baixe `ProjectivyBridge.apk` em [Releases](https://github.com/FabioTrace/ProjectivyBridge/releases). Não é necessário iniciar o workflow manualmente nem baixar artefatos temporários.
 
 ### Compilação local no Windows
 
