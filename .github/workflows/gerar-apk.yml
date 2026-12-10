@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Validar sintaxe PowerShell e ausência de chaves versionadas
         shell: powershell
@@ -69,6 +71,8 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Restaurar nova keystore em diretório temporário
         shell: powershell
