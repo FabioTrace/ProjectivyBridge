@@ -1,0 +1,5 @@
+Base verificada: FireHomeManager-PC-3.2.7.zip
+SHA-256 da fonte-base: 643a746e66d1a31282a60dc9e198f68694b3c09d017cb29c7405e38331b161b5
+A migração 4.0.0 altera a identidade Android para com.firehome.manager e o nome de produto para Fire Home Bridge. Os recursos vetoriais fire_home_manager_icon.xml e fire_home_manager_banner.xml são preservados sem alteração.
+
+Atribuições e avisos de licença de código histórico estão em THIRD_PARTY_NOTICES.txt.

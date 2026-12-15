@@ -1,0 +1,30 @@
+Projectivy Bridge 3.1.2 - Correções após revisão do pacote 3.1.1
+
+1. HOME e tentativas imediatas
+- HomeRequestGate continua responsável por agrupar sinais duplicados e limitar apenas recuperações automáticas.
+- HomeLaunchPolicy agora inicia uma tentativa imediata para cada evento aceito pelo gate, sem aplicar um segundo bloqueio temporal baseado no último retry automático.
+- A cobertura escura opcional usa #070C14 (corrigida a aplicação que ainda retornava a preto puro) e permanece desativada por padrão.
+- AlarmManager não mantém um bloqueio alarmInFlight que possa descartar novo acionamento. O PendingIntent do launcher selecionado pode ser rearmado em cada novo evento HOME aceito.
+- O watcher mantém o intervalo curto de deduplicação; os testes cobrem 3º, 4º e 5º acionamentos durante uma solicitação pendente.
+
+2. Proteção de sincronizações
+- RamGuardian revalida jobs/serviços ativos antes da medição de PID e novamente imediatamente antes da solicitação de encerramento.
+- A limpeza manual faz a mesma segunda revalidação, evitando interromper uma sincronização que tenha começado durante a inspeção.
+- Em APIs 29+, os pacotes de sincronização conhecidos permanecem protegidos conservadoramente, pois o sistema pode ocultar os detalhes de processos de outros aplicativos.
+
+3. Transparência de resultados
+- A classificação diferencia solicitação que falhou, PID que não pode ser verificado, PID que permaneceu e PID ausente após solicitação.
+- Delta de RAM é medido separadamente e não é usado como prova isolada de encerramento.
+
+4. Interface adaptável
+- Título, subtítulo e identificação do aparelho podem quebrar linha em resoluções estreitas; foi removido o truncamento forçado por ellipsize no cabeçalho.
+
+5. Escopo de validação
+- Testes Java puros: seis suítes.
+- Os textos de transição deixam claro que modo direto não garante ocultar a Amazon e que a cobertura experimental cria uma tela escura.
+- Não houve compilação Android completa neste ambiente e não houve teste físico no Fire TV.
+- A transição sem Amazon e sem tela preta continua não comprovada. O modo direto não usa imagem fictícia; a cobertura opcional é escura, não captura o último quadro real.
+
+6. Validação do gerador Windows
+- Corrigido o teste estático de AlarmTuning no GERAR-APK.ps1: ele agora reconhece corretamente o ramo de inicialização API 28 quando o Guard está habilitado (`SDK_INT == 28 && enabled`). Antes, a expressão exigia um bloco sem a condição `enabled` e poderia rejeitar a própria implementação correta.
+- O gerador também verifica explicitamente a ausência de um segundo bloqueio temporal no HomeLaunchPolicy e a revalidação de workers antes das solicitações automáticas e manuais.

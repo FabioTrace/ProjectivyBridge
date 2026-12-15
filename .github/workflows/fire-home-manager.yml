@@ -1,0 +1,81 @@
+name: Fire Home Bridge 4.0.0
+on:
+  push:
+    branches: [migration/fire-home-manager-4.0.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/migration/fire-home-manager-4.0.0'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Obter a revisão exata do repositório SHA-256
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin $env:GITHUB_SHA
+          git checkout --detach FETCH_HEAD
+      - name: Conferir fontes e revisão
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Commit incorreto' }
+          foreach ($entry in (Get-Content -LiteralPath 'FONTES.sha256')) {
+            if ($entry -notmatch '^([a-f0-9]{64})  (.+)$') { throw 'Índice inválido' }
+            $path = $Matches[2]
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $Matches[1]) { throw "Arquivo alterado $path" }
+          }
+          if (@(Get-ChildItem tests -Filter '*Test.java').Count -ne 7) { throw 'Esperados sete testes' }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK 36, executar sete testes e compilar
+        run: |
+          & .\GERAR-APK.ps1 -UnsignedOnly -DependencyRoot "$env:RUNNER_TEMP\deps"
+          if (-not (Test-Path 'FireHomeBridge-work\aligned.apk')) { throw 'APK alinhado ausente' }
+          $tools = "$env:ANDROID_HOME\build-tools\36.0.0"
+          "FHB_TOOLS=$tools" >> $env:GITHUB_ENV
+          $info = & "$tools\aapt2.exe" dump badging FireHomeBridge-work\aligned.apk
+          if ($LASTEXITCODE -ne 0 -or ($info -join " ") -notmatch "package: name='com\.firehome\.manager' versionCode='43' versionName='4\.0\.0'") { throw 'Identidade incorreta' }
+      - name: Assinar com a chave original
+        env:
+          KEY_B64: ${{ secrets.PROJECTIVY_BRIDGE_KEYSTORE_BASE64 }}
+          PB_KEYSTORE_PASS: ${{ secrets.PB_KEYSTORE_PASS }}
+        run: |
+          if (!$env:KEY_B64 -or !$env:PB_KEYSTORE_PASS) { throw 'Configure os dois segredos de assinatura no GitHub.' }
+          $key = "$env:RUNNER_TEMP\original.keystore"
+          try {
+            [IO.File]::WriteAllBytes($key,[Convert]::FromBase64String($env:KEY_B64))
+            Remove-Item Env:KEY_B64
+            & java -cp "$env:FHB_TOOLS\lib\apksigner.jar" com.android.apksigner.ApkSignerTool sign --ks $key --ks-key-alias projectivybridge --ks-pass env:PB_KEYSTORE_PASS --key-pass env:PB_KEYSTORE_PASS --out SAIDA\FireHomeBridge.apk FireHomeBridge-work\aligned.apk
+            if ($LASTEXITCODE -ne 0) { throw 'Assinatura falhou' }
+          } finally {
+            Remove-Item -LiteralPath $key -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:PB_KEYSTORE_PASS -ErrorAction SilentlyContinue
+          }
+      - name: Validar certificado, verificar SHA-256 e montar instalador
+        run: |
+          $apk = 'SAIDA\FireHomeBridge.apk'
+          $cert = 'ff38e3f36cffa3498d47a8b881cb0b6cd725ac832cbcaa5f55dfb6b022d34d68'
+          $report = & java -cp "$env:FHB_TOOLS\lib\apksigner.jar" com.android.apksigner.ApkSignerTool verify --verbose --print-certs $apk
+          if ($LASTEXITCODE -ne 0) { throw 'APK inválido' }
+          $digests = @($report | Where-Object { $_ -match '^Signer #\d+ certificate SHA-256 digest:' })
+          if ($digests.Count -ne 1 -or $digests[0].Trim() -ne "Signer #1 certificate SHA-256 digest: $cert") { throw 'Certificado inesperado' }
+          if ((Get-Item $apk).Length -lt 50000) { throw 'APK truncado' }
+          $hash = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          New-Item -ItemType Directory Install | Out-Null
+          Copy-Item $apk, 'INSTALAR-FIRE-HOME-BRIDGE.ps1', 'INSTALAR-FIRE-HOME-BRIDGE.bat', 'LEIA-ME.txt', 'CHANGELOG-4.0.0.txt', 'CERTIFICADO-REFERENCIA-SHA256.txt', 'VALIDACAO-FIRE-TV.md', 'THIRD_PARTY_NOTICES.txt' -Destination Install
+          Set-Content Install\SHA256.txt $hash -Encoding ascii
+          if ((Get-FileHash Install\FireHomeBridge.apk -Algorithm SHA256).Hash -ne (Get-Content Install\SHA256.txt)) { throw 'Hash divergente' }
+          "Commit $env:GITHUB_SHA / Certificado $cert / APK $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FireHomeBridge-4.0.0-Install
+          path: Install/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,12 @@
+Projectivy Bridge 3.2.3 (versionCode 38)
+
+- Android 16 / Fire OS 16: targetSdk 36 e minSdk 25, mantendo compatibilidade retroativa por verificações de API.
+- UI: tratamento de insets estáveis em API35+ para evitar conteúdo sob barras do sistema em edge-to-edge.
+- Navegação: OnBackInvokedCallback em API33+ por reflexão; onBackPressed permanece como fallback API25–32.
+- Foreground service: HomeLogcatWatcher declara specialUse e seu subtipo, exigidos em Android 14+.
+- Manifesto: habilita Predictive Back e declara POST_NOTIFICATIONS e FOREGROUND_SERVICE_SPECIAL_USE.
+- CI: compila direto da fonte desta versão em runner Windows com JDK 17 e Android SDK API36/Build Tools36.0.0.
+- HOME: mantém o modo direto, sem captura, overlay preto, tela fictícia ou atraso visual artificial. A ausência de quadros da Amazon depende de teste HDMI no dispositivo.
+- RAM: limpeza de processos de terceiros fica desativada em API34+; diagnóstico permanece passivo.
+
+A compilação integral e o funcionamento real em cada Fire OS precisam ser comprovados pelo workflow e por testes físicos.

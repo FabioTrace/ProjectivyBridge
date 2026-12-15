@@ -1,25 +1,29 @@
-# Segredos locais (nunca versionar)
-projectivy-bridge.pass
+# Generated project/build output
+FireHomeBridge-work/
+ProjectivyBridge-work/
+SAIDA/
+
+# Local SDK/JDK dependencies
+FireHomeBridge-Dependencies/
+ProjectivyBridge-Dependencias/
+DEPENDENCIAS/
+
+# Signing material and local secrets
 *.keystore
 *.jks
 *.p12
 *.pfx
+*.pass
 
-# Build e dependências
-ProjectivyBridge-work/
-ProjectivyBridge-Dependencias/
-DEPENDENCIAS/
-SAIDA/
-
-# Saídas, caches e temporários locais
+# Generated Android binaries
 *.apk
-*.log
-*.tmp
+*.aab
+*.dex
+*.class
 *.part
-*.bak
-Thumbs.db
-.DS_Store
-.vscode/
+
+# IDE / OS noise
 .idea/
-.gradle/
-build/
+.vscode/
+.DS_Store
+Thumbs.db

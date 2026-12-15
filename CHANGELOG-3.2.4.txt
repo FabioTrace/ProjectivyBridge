@@ -1,0 +1,12 @@
+ProjectivyBridge 3.2.4 — versionCode 39
+
+Compatibilidade e arquitetura:
+- HomeLogcatWatcher convertido em worker in-process hospedado pelo AccessibilityService Guard.
+- Removido o foreground service Android separado e a notificação persistente do watcher. O leitor usa uma thread no Guard e um processo utilitário logcat filho enquanto está ativo.
+- O fallback Keeper permanece restrito ao Fire OS 6/API 25–27.
+- Edge-to-edge: solicitação de WindowInsets repetida após anexar a raiz à janela, para que os safe insets sejam aplicados em Android 15/16.
+
+Limites:
+- Compatibilidade planejada para Fire OS 6/API 25 até Fire OS 16/API 36 (Android-based); Vega OS não é compatível.
+- Android 14/API 34+ mantém observação passiva de memória; não promete encerrar apps de terceiros.
+- A ausência de flashes Amazon ou quadros pretos precisa de validação HDMI em Fire TV real; nenhum overlay ou imagem sintética é utilizado.

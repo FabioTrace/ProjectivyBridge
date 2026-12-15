@@ -1,0 +1,5 @@
+Fire Home Bridge — projeto para Amazon Fire TV
+
+O catálogo de launchers lista aplicativos de terceiros que o usuário pode escolher ou instalar. Esses apps não são distribuídos junto ao Fire Home Bridge.
+
+A fonte contém atribuições e avisos de licença históricos em THIRD_PARTY_NOTICES.txt. A existência de uma referência a um aplicativo de terceiros no catálogo ou em avisos de origem não significa que ele seja o identificador, a marca ou uma dependência de runtime do Fire Home Bridge.

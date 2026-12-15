@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fire Home Bridge</string>
+    <string name="guard_label" translatable="false">Fire Home Bridge - Serviço HOME</string>
+    <string name="guard_description">Detecta sinais relacionados ao botão HOME e abre o launcher escolhido. Não captura a tela nem lê o texto exibido em outros aplicativos.</string>
+</resources>

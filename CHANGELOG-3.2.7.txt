@@ -1,0 +1,22 @@
+Fire Home Manager 3.2.7 — refatoração de identidade e build — versionCode 42
+
+Identidade e compatibilidade
+- A versão e o versionCode ficam centralizados em ProductIdentity.java e são conferidos pelo CI.
+- O versionName Android passa a ser 3.2.7, sem sufixo de marca duplicado; gerador e workflow leem a mesma constante.
+- O application ID tv.dumbtv.home permanece estável para atualização in-place e permissões ADB.
+- FireHomeManager-work e FireHomeManager-Dependencies passam a ser caminhos canônicos; caminhos antigos do gerador seguem reconhecidos como fallback.
+- Os nomes dos segredos GitHub e da keystore original são preservados para não exigir reconfiguração de assinatura.
+
+Refatoração interna
+- LauncherBridge.java / LauncherBridge foram renomeados para LauncherController.java / LauncherController em todas as fontes, chamadores e validações do gerador.
+- sendBridgeControl, bridgeControls e bridgeEnabled foram renomeados para sendHomeControl, homeControls e homeEnabled. Estado visual do motor HOME e métricas de CPU também deixaram nomes internos de Bridge.
+- HomeLogcatWatcher.PREFS foi renomeado para LEGACY_PREFS, preservando literalmente o valor persistido bridge_controls.
+- O ID antigo do canal de notificação permanece estável para preservar suas configurações no Android.
+- LICENSE-DumbTV.txt identifica o pacote atual e mantém a atribuição upstream obrigatória.
+
+Testes e build
+- Adicionado ProductIdentityTest.
+- O workflow executa sete testes Java antes de preparar SDK/compilação; todos foram executados localmente nesta revisão.
+- O pipeline verifica também o nome visível, package ID, authority do provider, permissão interna, preferências persistidas e canal de notificação.
+- CI confere application ID, versionName e versionCode contra as fontes.
+- A compilação Android integral e a verificação de assinatura dependem do GitHub Actions; testes HOME/HDMI dependem de hardware real.

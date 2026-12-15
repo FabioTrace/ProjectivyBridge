@@ -1,0 +1,23 @@
+Projectivy Bridge 3.1.0 - Mudanças desta versão
+
+1. Gerenciador universal de launchers
+- Catálogo expansível nativo com Projectivy Launcher, Wolf Launcher, FLauncher e DumbTV Launcher.
+- Descoberta automática de launchers instalados (CATEGORY_HOME / LEANBACK_LAUNCHER / LAUNCHER) e detecção automática de pacote + atividade principal.
+- Troca instantânea de launcher ativo e launcher de recuperação sem precisar reinstalar ou modificar o Bridge.
+- Suporte para instalar APKs externos (seletor de arquivos com validação de pacote) e atualizar projetos oficiais no GitHub.
+- Desinstalação segura dentro do gerenciador (com promoção automática de fallback ou retorno limpo à Amazon se nenhum terceiro permanecer).
+
+2. Motor HOME universal e transição sem flashes
+- Guard (API 28+), Keeper (API 25-27) e HomeWatchService (:homewatch via READ_LOGS) agora resolvem dinamicamente o launcher escolhido + fallback.
+- Cache inteligente de PendingIntent invalidado automaticamente por trocas de alvo ou eventos de pacote do sistema.
+- Fallback de 60ms para pre-draw da cobertura opcional mantendo transição direta em 0ms como padrão.
+
+3. Guardião de RAM calibrado e proteção de sincronização de cards
+- Piso de pressão recalibrado para aparelhos de <= 1,25 GiB (Fire Stick AFTSSS 900,7 MiB: piso 215-258 MiB ancorado em ActivityManager.MemoryInfo.threshold), evitando ciclos contínuos de limpeza.
+- Proteção temporária de workers ativos de sincronização de cards (SmartTube, Nuvio, HBO Max / JobScheduler / WorkManager / TvProvider) em TIER_SERVICE.
+- Proteção explícita de com.android.providers.tv, com.android.providers.downloads, com.android.bluetooth e launchers ativo/fallback.
+- Verificação precisa pós-limpeza por delta de PID (encerrado, imune com mesmo PID vs rebote real com novo PID) e histórico sem quebra à meia-noite via UsageEvents.
+
+4. Identidade visual e interface adaptativa
+- Novo ícone vetorial Casa + Arco de Ponte e banner TV renovado com margem segura para formatos quadrado, squircle e circular.
+- Botões e abas flexíveis sem corte de texto em telas horizontais de TV ou verticais.

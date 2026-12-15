@@ -1,0 +1,8 @@
+Projectivy Bridge 3.2.2 (versionCode 37)
+
+- HOME: separa os relógios EARLY e WINDOW; um evento tardio da Amazon não pode reiniciar o debounce nem descartar o próximo pressionamento físico.
+- HOME: reduz o debounce de EARLY e do fallback WINDOW para 75 ms, preservando coalescência de eventos repetidos do mesmo tipo.
+- HOME: janela de 1.500 ms para absorver a janela Amazon correspondente a um sinal EARLY; ela não altera o estado de novos sinais EARLY.
+- CI: usa a fonte independente atual, JDK 17, Android SDK API 36 e Build Tools 36.0.0; não extrai mais a base beta2.
+- Compatibilidade: matriz Android-based Fire OS API 25–36; limpeza de processos de terceiros desativada em API 34+ por restrição do Android.
+- Transição: nenhum overlay, ecrã preto, screenshot ou prévia sintética é criado pelo Bridge. A ausência de quadros Amazon continua dependente da validação HDMI no firmware.

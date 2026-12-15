@@ -1,0 +1,15 @@
+ProjectivyBridge 3.2.5 — versionCode 40
+
+Compatibilidade e manutenção:
+- Atualizada a versão do pacote para 3.2.5 / versionCode 40.
+- No Fire OS 6/API 25–27, Keeper/UsageStats assume o fallback e o watcher logcat não é iniciado. A partir da API 28, o serviço de Acessibilidade hospeda a thread leitora; o comando logcat é um processo utilitário filho enquanto a observação está ativa.
+- Documentação esclarece a distinção entre processo Android Service, thread e processo utilitário logcat.
+- Pipeline GitHub Actions atualizado para compilar diretamente a fonte versionada com JDK 17 e Android SDK 36/Build Tools 36.0.0, sem extrair a base beta2 antiga.
+- Pipeline confere versão, executa testes, valida APK/SHA-256 e publica pré-release somente após o build completo.
+- Compatibilidade pretendida permanece minSdk 25 / targetSdk 36 (Fire OS Android-based 6 a 16); versões além da API 36 exigirão atualização de SDK e validação.
+
+Limites:
+- Não há captura de tela, imagem sintética ou overlay preto.
+- Nenhum código pode garantir ausência absoluta de quadros Amazon sem validar o firmware real por gravação HDMI.
+- Em Android 14/API 34+, limpeza de processos de terceiros permanece desativada; diagnóstico de memória é passivo.
+- A compilação é executada no GitHub Actions Windows; instalação e teste físico continuam necessários.

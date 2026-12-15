@@ -1,0 +1,12 @@
+Fire Home Bridge 4.0.0 — plano de validação
+
+- Java 17 / release 8; sete testes unitários sem Android runtime.
+- Package declaration, Manifest applicationId, ProductIdentity, provider authority e permission interna precisam coincidir em com.firehome.manager.
+- Nome de launcher Fire Home Bridge; drawable icon/banner mantidos bit a bit da fonte 3.2.7.
+- Ações e permission interna usam o prefixo com.firehome.manager.
+- READ_LOGS e WRITE_SECURE_SETTINGS exigem concessão explícita via ADB; Acessibilidade e Uso de Apps exigem habilitação no dispositivo.
+- API 34+ não relata falsamente encerramento de processo de terceiro.
+- HomeRequestGate não impõe teto global de pressões; recuperação automática é limitada.
+- Workers de sincronização são protegidos e revalidados antes de limpeza.
+- Build Actions valida package ID, app label, SHA-256 e assinatura.
+- Testes físicos de HOME/HDMI, instalação e permissões continuam necessários.

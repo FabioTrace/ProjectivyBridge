@@ -1,0 +1,9 @@
+Fire Home Bridge 4.0.0 — identidade Android independente — versionCode 43
+
+- Nome visível confirmado como Fire Home Bridge; ícone e banner vetoriais da versão aprovada foram mantidos sem edição.
+- Application ID, pacote Java, authority, permissão interna e ações internas migrados para com.firehome.manager.
+- Removido tv.dumbtv.home como identidade de runtime. A compatibilidade com o launcher de terceiros tv.dumbtv.launcher permanece apenas como opção de destino no catálogo, não como dependência do Fire Home Bridge.
+- Reutilizada a keystore original para assinar futuras atualizações da nova identidade 4.x. A instalação 4.0.0 é separada da instalação 3.x; permissões e Acessibilidade devem ser configuradas novamente.
+- Preservadas as políticas de HOME, recuperação limitada, limpeza seletiva e proteção de workers de sincronização da fonte 3.2.7.
+- Mantidos minSdk 25 e targetSdk 36.
+- Nenhuma declaração de ausência de flash Amazon é feita sem validação HDMI no Fire TV físico.

@@ -1,0 +1,19 @@
+Projectivy Bridge 3.0.0 - Notas da Versão
+
+Novidades principais:
+1. Detector antecipado HOME via READ_LOGS (:homewatch / HomeWatchService.java):
+   - Observa entradas filtradas do ActivityManager/ActivityTaskManager (UID 1000) com validação estrita em HomeLogParser.java e limitador de rajada em HomeRequestGate.java.
+   - Aciona o Guard antes da janela padrão da Amazon aparecer; mantém fallback automático completo por Acessibilidade e ACTION_CLOSE_SYSTEM_DIALOGS ("homekey") quando READ_LOGS não estiver concedida.
+   - Suporte opcional de teste para TYPE_WINDOWS_CHANGED (somente quando ativado em Configurações).
+2. Aceleração de alarme no Fire OS 7 (AlarmTuning.java / AlarmConfig.java):
+   - Configura min_futurity=0 quando WRITE_SECURE_SETTINGS está concedida, eliminando o atraso mínimo do AlarmManager no API 28.
+   - Restaura automaticamente ajustes órfãos em outras versões do Fire OS.
+3. Transição direta sem tela preta + economia de RAM de SurfaceFlinger (Guard.java):
+   - Transição direta sem tela preta ativada por padrão, removendo a piscada preta e evitando delay extra de OnPreDrawListener no Fire OS 7.
+   - Sobreposição reduzida para 1x1 transparente no modo direto (economia aproximada de 8 MB de framebuffer), mantendo opção de Cobertura Escura a 1 clique.
+4. Detector de Concorrência Override (Guard + ManagerActivity):
+   - Identifica quando a acessibilidade nativa do Projectivy ("Substituir launcher atual") está ativa junto ao Guard para evitar disputa ao pressionar HOME.
+5. Compilação direta para Android API 25 (sem script SDKFIX separado):
+   - Correções de ordenação de campos e chamadas reflexivas para startForegroundService, NotificationChannel e getWindowChanges incorporadas diretamente em Guard.java e HomeWatchService.java.
+6. RamGuardian evoluído e Interface TV / Retrato redesenhada:
+   - Preservação configurável de apps recentes (3 / 10 / 30 min), proteção personalizada por app e aba Configurações organizada em 3 etapas claras.

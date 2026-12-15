@@ -1,0 +1,19 @@
+Projectivy Bridge 3.1.1 - Mudanças desta versão
+
+1. Correção crítica de pressionamentos repetidos do botão HOME
+- Removido o teto global de 2 acionamentos antecipados em 5s em HomeRequestGate.java.
+- Pressionamentos consecutivos legítimos (3º, 4º, 5º+ seguidos) agora redirecionam normalmente para o launcher ativo, preservando deduplicação do mesmo toque (280ms / 900ms / in-flight) e limite apenas para RECOVERY em loops de falha.
+- Guard.java atualizado sem referências legadas a Home.inFront ou OwnWindow; cobertura opcional ajustada para #070C14 em vez de preto puro (#000000).
+
+2. Proteção prioritária para sincronização de cards em RamCleanupPolicy
+- A verificação activeWorker agora é aplicada ANTES de TIER_CACHED (400) em RamCleanupPolicy e ManagerActivity, protegendo jobs em andamento de SmartTube, Nuvio e HBO Max mesmo quando classificados transitoriamente como cached.
+
+3. Transparência honesta em API 29+ (Fire OS 8 / Android 10+)
+- Em API 29+, o Android oculta PIDs de processos de outros apps; RamGuardian e ManagerActivity deixam de reportar "PID encerrado confirmado" quando os PIDs são invisíveis, exibindo "N solicitação(ões) enviada(s) (PID não verificável no API 29+)" acompanhado do delta real de RAM.
+
+4. Empacotamento 100% independente (zero dependência do DumbTV v1.13)
+- GERAR-APK.ps1 agora compila diretamente AndroidManifest.xml, res/ e src/ (incluindo Keeper.java, BootReceiver.java e ApkProvider.java) contidos neste pacote, sem baixar nem patchear dumbtv-launcher-v1.13-source.zip.
+- O identificador de pacote Android tv.dumbtv.home e o keystore projectivy-bridge.keystore são mantidos exclusivamente para permitir atualização direta sobre instalações anteriores preservando permissões ADB (READ_LOGS / WRITE_SECURE_SETTINGS).
+
+5. Interface TV sem truncamento de texto
+- Removido setSingleLine/Ellipsize das abas de navegação (grade 2+2+1 no retrato) e removido maxLines(2)/Ellipsize dos botões de ação em ManagerActivity.java para impedir textos cortados em qualquer escala de fonte ou orientação.

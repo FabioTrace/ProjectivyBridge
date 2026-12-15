@@ -1,14 +1,24 @@
 [CmdletBinding()]
 param(
-    [string]$Repository = 'FabioTrace/ProjectivyBridge'
+    [Parameter(Mandatory=$true)][string]$Repository
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
-$keyStore = Join-Path $repoRoot 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'
-
-if (-not (Test-Path -LiteralPath $keyStore -PathType Leaf)) {
-    throw "Keystore nova não encontrada: $keyStore. Execute GERAR-APK.ps1 -NovaChave primeiro."
+$keyCandidates = @(
+    (Join-Path $repoRoot 'FireHomeBridge-work\tools\projectivy-bridge.keystore'),
+    (Join-Path $repoRoot 'FireHomeManager-work\tools\projectivy-bridge.keystore'),
+    (Join-Path $repoRoot 'ProjectivyBridge-work\tools\projectivy-bridge.keystore'),
+    (Join-Path $repoRoot 'FireHomeBridge-work\projectivy-bridge.keystore'),
+    (Join-Path $repoRoot 'ProjectivyBridge-work\projectivy-bridge.keystore'),
+    'C:\FireHomeBridge-Dependencies\projectivy-bridge.keystore',
+    'C:\FireHomeBridge-Dependencies\chaves\projectivy-bridge.keystore',
+    'C:\ProjectivyBridge-Dependencias\projectivy-bridge.keystore',
+    'C:\ProjectivyBridge-Dependencias\chaves\projectivy-bridge.keystore'
+)
+$keyStore = $keyCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $keyStore) {
+    throw "Keystore original não encontrada. Execute GERAR-APK.bat com a keystore já usada na instalação 3.x; não crie outra chave para contornar a assinatura."
 }
 
 $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
@@ -59,23 +69,24 @@ $keyBytes = $null
 $base64 = $null
 
 try {
-    Write-Host 'Lendo a keystore local...' -ForegroundColor Cyan
+    Write-Host 'Lendo a keystore original do Fire Home Bridge...' -ForegroundColor Cyan
     $keyBytes = [IO.File]::ReadAllBytes($keyStore)
     if ($keyBytes.Length -eq 0) { throw 'A keystore está vazia.' }
     $base64 = [Convert]::ToBase64String($keyBytes)
 
-    $securePassword = Read-Host 'Digite a senha da nova keystore' -AsSecureString
+    $securePassword = Read-Host 'Digite a senha da keystore original' -AsSecureString
     if ($null -eq $securePassword -or $securePassword.Length -eq 0) { throw 'Senha não informada.' }
     $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
     $password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
 
     Write-Host 'Enviando a keystore como segredo do GitHub...' -ForegroundColor Cyan
+    # Mantém os nomes dos segredos 3.x para não exigir reconfiguração manual do workflow.
     Set-GitHubSecret -Name 'PROJECTIVY_BRIDGE_KEYSTORE_BASE64' -Value $base64 -Repo $Repository
 
     Write-Host 'Enviando a senha como segredo do GitHub...' -ForegroundColor Cyan
     Set-GitHubSecret -Name 'PB_KEYSTORE_PASS' -Value $password -Repo $Repository
 
-    Write-Host 'Segredos cadastrados com sucesso. Nenhum valor secreto foi exibido.' -ForegroundColor Green
+    Write-Host 'Segredos cadastrados. Nenhum valor secreto foi exibido.' -ForegroundColor Green
 }
 finally {
     if ($passwordPointer -ne [IntPtr]::Zero) {

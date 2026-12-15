@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Fundo escuro Fire TV 16:9 -->
+    <path
+        android:fillColor="#FF08101C"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Painel estrutural -->
+    <path
+        android:fillColor="#FF0D192B"
+        android:pathData="M18,16h284a12,12 0 0 1 12,12v124a12,12 0 0 1 -12,12h-284a12,12 0 0 1 -12,-12v-124a12,12 0 0 1 12,-12z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1B3352"
+        android:strokeWidth="1.5"
+        android:pathData="M18,16h284a12,12 0 0 1 12,12v124a12,12 0 0 1 -12,12h-284a12,12 0 0 1 -12,-12v-124a12,12 0 0 1 12,-12z" />
+    <!-- Emblema Casa + Ponte (lado esquerdo) -->
+    <path
+        android:fillColor="#FF0B1524"
+        android:pathData="M48,36h96a18,18 0 0 1 18,18v72a18,18 0 0 1 -18,18h-96a18,18 0 0 1 -18,-18v-72a18,18 0 0 1 18,-18z" />
+    <path
+        android:fillColor="#FF00BFFF"
+        android:pathData="M71,78h11v40h-11z" />
+    <path
+        android:fillColor="#FF1BE4C6"
+        android:pathData="M110,78h11v40h-11z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF00C8FF"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M62,84 L96,57" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1AE6C8"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M96,57 L130,84" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF0B1524"
+        android:strokeWidth="15"
+        android:strokeLineCap="round"
+        android:pathData="M53,110 Q96,83 139,110" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF18D9E8"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:pathData="M53,110 Q96,83 139,110" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF5FF6AA"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:pathData="M96,96.5 Q118,97.5 139,110" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF10C8EE"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:pathData="M74,122 A22,22 0 0 1 118,122" />
+    <!-- Cartões modulares de launchers + medidor de RAM (lado direito) -->
+    <path
+        android:fillColor="#FF162842"
+        android:pathData="M186,44h106a6,6 0 0 1 0,12h-106a6,6 0 0 1 0,-12z" />
+    <path
+        android:fillColor="#FF1AE6C8"
+        android:pathData="M186,44h68a6,6 0 0 1 0,12h-68a6,6 0 0 1 0,-12z" />
+    <path
+        android:fillColor="#FF162842"
+        android:pathData="M186,70h48a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-48a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z" />
+    <path
+        android:fillColor="#FF162842"
+        android:pathData="M248,70h44a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-44a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z" />
+    <path
+        android:fillColor="#FF00C8FF"
+        android:pathData="M188,80h26a3,3 0 0 1 0,6h-26a3,3 0 0 1 0,-6z" />
+    <path
+        android:fillColor="#FF5FF6AA"
+        android:pathData="M250,80h22a3,3 0 0 1 0,6h-22a3,3 0 0 1 0,-6z" />
+    <path
+        android:fillColor="#FF2A4466"
+        android:pathData="M188,92h34a3,3 0 0 1 0,6h-34a3,3 0 0 1 0,-6z M250,92h30a3,3 0 0 1 0,6h-30a3,3 0 0 1 0,-6z" />
+    <path
+        android:fillColor="#FFF8FAFC"
+        android:pathData="M186,124h64a5,5 0 0 1 0,10h-64a5,5 0 0 1 0,-10z" />
+    <path
+        android:fillColor="#FF18D9E8"
+        android:pathData="M258,124h34a5,5 0 0 1 0,10h-34a5,5 0 0 1 0,-10z" />
+</vector>

@@ -1,0 +1,13 @@
+Projectivy Bridge 3.2.1 (versionCode 36)
+
+- Compatibilidade de build atualizada: Compile SDK/API 36, Build Tools 36.0.0, minSdk 25.
+- Matriz de compatibilidade documentada para Fire OS Android-based API 25–36.
+- Removida completamente a cobertura preta experimental; transição direta sem overlay nem imagem sintética.
+- HOME gate: reduzido o coalescimento de WINDOW após EARLY para 320 ms; repetidos sinais legítimos continuam aceitos durante solicitação pendente.
+- HomeLogcatWatcher usa o mesmo intervalo de debounce definido por HomeRequestGate.
+- Proteção de workers de sincronização permanece conservadora e é revalidada imediatamente antes de solicitar encerramento.
+- Otimização RAM se torna somente passiva em Android 14/API34+, conforme limite do sistema.
+- Gerador e CI passam a compilar a fonte atual sem dependência de arquivo-fonte do launcher DumbTV.
+- Mantidos package ID e certificado para preservar a possibilidade de atualização direta.
+
+Limitações: ausência absoluta de quadros Amazon/tela preta não pode ser garantida por um app comum no Fire OS; validar em HDMI no aparelho. Compatibilidade por API precisa de ensaio físico nos modelos correspondentes.

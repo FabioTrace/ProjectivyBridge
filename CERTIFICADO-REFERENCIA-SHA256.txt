@@ -1,6 +1,8 @@
-Projectivy Bridge - certificado da nova identidade de assinatura
-Criado localmente em: 2026-12-09 22:25:19 -03:00
-Alias: projectivybridge
+Fire Home Bridge - referência do certificado de assinatura
+
+Keystore e alias originais preservados para a continuidade das futuras atualizações da identidade Android com.firehome.manager.
+Alias legado da chave: projectivybridge
 Formato: PKCS12 / RSA 2048 / SHA256withRSA
 SHA-256 do certificado: ff38e3f36cffa3498d47a8b881cb0b6cd725ac832cbcaa5f55dfb6b022d34d68
-Este certificado passa a identificar as próximas versões do ProjectivyBridge. Preserve a keystore original desta nova identidade.
+
+A identidade 4.0.0 é um application ID novo e será instalada em paralelo à instalação anterior. A reutilização da chave não torna a instalação nova uma atualização in-place do pacote antigo.

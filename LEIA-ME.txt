@@ -1,0 +1,25 @@
+FIRE HOME BRIDGE 4.0.0
+
+APK para Amazon Fire TV.
+Identidade Android: com.firehome.manager
+versionCode: 43 | minSdk 25 | targetSdk 36
+
+PACOTE DO GITHUB ACTIONS
+Extraia o Artifact FireHomeBridge-4.0.0-Install da execução aprovada.
+Use o ADB das Android SDK Platform Tools no PATH ou indique adb.exe pelo parâmetro -AdbPath do instalador PowerShell.
+Execute INSTALAR-FIRE-HOME-BRIDGE.bat apenas quando estiver pronto para testar no Fire TV.
+O instalador compara o SHA-256, tenta conceder as permissões abaixo e solicita exceção de economia de energia.
+Verifique o resultado de cada concessão no aparelho.
+
+INSTALAÇÃO / MIGRAÇÃO
+A versão 4.0.0 usa o application ID novo com.firehome.manager. Ela instala como outro aplicativo; não atualiza tv.dumbtv.home. Não remova a instalação antiga até validar HOME, permissões, reinicialização, launchers e limpeza de RAM.
+
+Após instalar, conceda via ADB (quando suportado):
+adb shell pm grant com.firehome.manager android.permission.READ_LOGS
+adb shell pm grant com.firehome.manager android.permission.WRITE_SECURE_SETTINGS
+
+No Fire OS 7/API 28, primeiro desative somente o Guard antigo em Acessibilidade, sem forçar parada ou desinstalar o app antigo. Isso permite restaurar `alarm_manager_constants`. Confira `adb shell settings get global alarm_manager_constants`; se `min_futurity=0` persistir, não ative o Guard novo até restaurar o valor original. O pacote novo não acessa as preferências privadas do pacote antigo. Depois ative Fire Home Bridge - Serviço HOME e o acesso a Uso de Apps, se necessário. Preserve outros serviços de Acessibilidade ativos.
+
+A troca de application ID implica nova instalação e nova concessão das permissões ADB. O APK é assinado pela keystore original para permitir futuras atualizações da identidade 4.x.
+
+O CI comprova testes automatizados, integridade da compilação e assinatura, não o comportamento físico do botão HOME. A ausência de flash Amazon depende de testes HDMI no aparelho/firmware.

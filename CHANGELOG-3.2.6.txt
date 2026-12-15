@@ -1,0 +1,24 @@
+Fire Home Manager 3.2.6 — versionCode 41
+
+Identidade e manutenção:
+- Marca visível alterada de Projectivy Bridge para Fire Home Manager; o produto já reúne gerenciamento de launchers, encaminhamento do HOME, recuperação e diagnóstico/gestão de memória.
+- Criada ProductIdentity.java para centralizar nome, versão, user-agent e tag de log.
+- Recursos de ícone/banner e ícones internos renomeados para remover o prefixo legado `ic_pb_`.
+- Identificador Android tv.dumbtv.home preservado deliberadamente para permitir atualização direta e manter as permissões ADB já concedidas.
+- Descrição do serviço de Acessibilidade corrigida: o aplicativo possui acesso à internet para consultar/baixar releases; o serviço HOME não captura a tela nem lê o texto de outros aplicativos.
+
+Gerenciador de launchers:
+- A ação de remoção de registro manual foi conectada à interface. Ela remove apenas o cadastro local, não desinstala o launcher e informa que launchers HOME também podem ser redetectados automaticamente.
+
+Limpeza de código:
+- Removidos os helpers sem chamadas HomeLogcatWatcher.isRunning() e Keeper.note().
+- Removido o parâmetro sem uso de isActiveWorkerReason(); o teste e o chamador foram alinhados.
+- Corrigidos textos de navegação que ainda apresentavam o produto como uma simples ponte HOME.
+- O gerador agora confere a versão central em ProductIdentity.java contra a versão gravada no APK.
+- Corrigido o configurador de segredos GitHub: não depende mais de um parâmetro -NovaChave inexistente e reutiliza a keystore original.
+- Mantidos identificadores internos, chaves de preferências, autoridade do provider e permissões legadas que preservam atualização/configuração; não são nomes de marca exibidos.
+
+Validação:
+- Os seis testes Java puros continuam aprovados.
+- Compilação Android integral e verificação da assinatura dependem do ambiente com Android SDK 36 e da keystore original.
+- Testes físicos HOME/HDMI continuam necessários.

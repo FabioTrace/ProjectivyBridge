@@ -1,0 +1,18 @@
+Projectivy Bridge 3.0.1 - Notas da Versão
+
+Correções de integração e robustez sobre a base 3.0.0:
+1. Limitador de rajada HOME sem brecha por evento window (HomeRequestGate.java / Guard.java):
+   - Separação estrita entre SignalKind.EARLY, SignalKind.WINDOW e SignalKind.RECOVERY.
+   - Eventos tardios de janela Amazon não furam o limite de 2 disparos a cada 5 s nem reiniciam uma solicitação já tratada dentro do debounce de 1.100 ms.
+   - Recuperação pós-tentativa (settle) permanece protegida por cota própria limitada (máx. 3 em 10 s).
+   - HomeRequestGateTest ampliado com cenários de 3, 4 e 5 pressões consecutivas e modo fallback somente window.
+2. Pausa e retomada consistentes para AlarmTuning e Keeper (Guard.java / Keeper.java / BootReceiver.java / ManagerActivity.java):
+   - Pausar o mecanismo HOME chama AlarmTuning.release() e interrompe o Keeper (API 25-27).
+   - Retomar reaplica AlarmTuning.engage() no Fire OS 7 quando o Guard está ativo.
+   - ManagerActivity.onResume() e BootReceiver respeitam master_enabled; removida a abertura incondicional do Keeper após 2,5 s (firstStart).
+3. RamGuardian mais abrangente e sem efeito rebote (RamCleanupPolicy.java / RamGuardian.java / ManagerActivity.java):
+   - Lista de pacotes Amazon dispensáveis restrita a apps de usuário verificados e com entrada real no launcher (removidos hedwig, tahoe, recess e firebat).
+   - Priorização por camadas (CACHED primeiro, BACKGROUND depois, SERVICE apenas acima de 24 MB fora da família Amazon) e inclusão segura de apps Amazon opcionais em cache (IMPORTANCE_CACHED) sem reiniciar serviços.
+   - Proteção reforçada contra travamentos e rebote: bloqueio de FLAG_PERSISTENT, WebView, Google Play Services/Play Store, ouvintes de notificação, protetores de tela, apps com qualquer processo ativo, qualquer VPN (VpnService/TRANSPORT_VPN) e backoff progressivo de reincidência (45 min / 2 h / 6 h).
+4. Integridade do gerador Windows (GERAR-APK.ps1):
+   - Temurin JDK 17.0.21.1+2 e código-fonte DumbTV v1.13 fixados com verificação explícita de SHA-256 e execução de RamCleanupPolicyTest.
